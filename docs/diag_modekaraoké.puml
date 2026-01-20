@@ -1,0 +1,40 @@
+    @startuml
+    title États du Mode Karaoké
+    hide empty description
+
+    ' État initial
+    [*] --> Inactif
+
+    state Inactif {
+        Inactif : Mode Karaoké OFF
+        Inactif : Affichage "Pochette Album"
+    }
+
+    state Recherche {
+        Recherche : Scan du dossier...
+        Recherche : Cherche "Titre_Parole.txt"
+    }
+
+    state Synchronisation {
+        Synchronisation : Lecture fichier texte
+        Synchronisation : Comparaison Timer <-> Timestamp
+        Synchronisation : Mise à jour du texte affiché
+    }
+
+    state Erreur {
+        Erreur : Pas de fichier trouvé
+        Erreur : Affiche "Paroles indisponibles"
+    }
+
+    ' Transitions
+    Inactif --> Recherche : Nouvelle musique (Si option activée)
+    Recherche --> Synchronisation : Fichier .txt trouvé
+    Recherche --> Erreur : Fichier .txt absent
+
+    Synchronisation --> Inactif : Fin musique OU Désactivation
+    Erreur --> Inactif : Fin musique OU Désactivation
+
+    ' Si l'utilisateur active le bouton en pleine lecture
+    Inactif --> Recherche : Clic bouton "Activer Karaoké"
+
+    @enduml

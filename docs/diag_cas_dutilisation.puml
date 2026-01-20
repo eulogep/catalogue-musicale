@@ -1,0 +1,92 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecase {
+    BackgroundColor LightBlue
+    BorderColor DarkSlateGray
+    ArrowColor Black
+}
+
+actor Utilisateur as User
+
+rectangle "Application Lecteur Audio (C/GTK4/SQLite)" {
+
+    ' --- SECTION IMPORTATION ---
+    usecase "Importer Fichiers/Dossiers" as UC_Import
+    usecase "Extraire Métadonnées (Auto)" as UC_Extract
+    usecase "Détecter Doublons" as UC_Doublon
+    usecase "Organiser Fichiers\n(Dossiers Artiste/Album)" as UC_Organise
+    usecase "Corriger Métadonnées\n(Manuellement)" as UC_EditTags
+
+    User --> UC_Import
+
+    UC_Import ..> UC_Extract : <<include>>
+    UC_Import ..> UC_Doublon : <<include>>
+    UC_Import ..> UC_Organise : <<include>>
+    
+    ' Extension critique : Si tags absents ou erreur [Source: 79]
+    UC_Extract <.. UC_EditTags : <<extend>> \n(Si tags absents)
+
+    ' --- SECTION CATALOGUE ---
+    usecase "Gérer le Catalogue" as UC_Catalog
+    usecase "Rechercher (Multicritères)" as UC_Search
+    usecase "Trier (Artiste, Genre, Durée...)" as UC_Sort
+    usecase "Supprimer Fichier" as UC_Delete
+
+    User --> UC_Catalog
+
+    UC_Catalog ..> UC_Search : <<include>>
+    UC_Catalog ..> UC_Sort : <<include>>
+    UC_Catalog <.. UC_Delete : <<extend>>
+    
+    ' Modification possible aussi depuis le catalogue
+    UC_Catalog <.. UC_EditTags : <<extend>>
+
+    ' --- SECTION PLAYLISTS ---
+    usecase "Gérer les Playlists" as UC_Playlist
+    usecase "Créer / Supprimer Playlist" as UC_CRUD_Pl
+    usecase "Ajouter / Retirer Titres" as UC_Edit_Pl
+    usecase "Sauvegarder (Persistance)" as UC_Save_Pl
+
+    User --> UC_Playlist
+    
+    UC_Playlist <|-- UC_CRUD_Pl
+    UC_Playlist <|-- UC_Edit_Pl
+    UC_Playlist ..> UC_Save_Pl : <<include>>
+
+    ' --- SECTION LECTURE & KARAOKÉ ---
+    usecase "Écouter Musique" as UC_Play
+    usecase "Contrôler (Pause/Next/Prev)" as UC_Control
+    usecase "Gérer Mode Lecture\n(Aléatoire / Normal)" as UC_Mode
+    usecase "Activer Mode Karaoké" as UC_Karaoke
+    usecase "Synchroniser Paroles (.txt)" as UC_Sync
+
+    User --> UC_Play
+
+    UC_Play ..> UC_Control : <<include>>
+    UC_Play ..> UC_Mode : <<include>>
+    
+    ' Le Karaoké est optionnel (Extension)
+    UC_Play <.. UC_Karaoke : <<extend>>
+    UC_Karaoke ..> UC_Sync : <<include>>
+
+}
+
+note right of UC_Import
+  Sources: USB, Disque local
+  Formats: mp3, wav, ogg, flac
+  [Ref: 96, 85]
+end note
+
+note right of UC_Doublon
+  Critère: Chemin absolu ou Hash
+  [Ref: 73]
+end note
+
+note right of UC_EditTags
+  Obligatoire si métadonnées
+  absentes ou incorrectes
+  [Ref: 79]
+end note
+
+@enduml

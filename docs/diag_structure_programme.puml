@@ -1,0 +1,101 @@
+@startuml
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+
+' COULEURS POUR DISTINGUER LES COUCHES (MVC)
+skinparam component {
+    BackgroundColor<<Vue>> LightBlue
+    BackgroundColor<<Metier>> LightGreen
+    BackgroundColor<<Donnees>> LightYellow
+    BackgroundColor<<Lib>> LightGray
+}
+
+title Architecture Modulaire (MVC) - Lecteur Audio C
+
+' ==========================================
+'  COUCHE 1 : PRÉSENTATION (IHM / VUE)
+' ==========================================
+package "Couche Présentation (Vue - GTK4)" {
+    component "main.c\n(Point d'entrée)" as Main <<Vue>>
+    component "interface.c\n(Construction Fenêtres)" as GUI <<Vue>>
+    component "callbacks.c\n(Gestion Événements)" as Callbacks <<Vue>>
+    
+    note right of Callbacks
+        Reçoit les clics (Play, Import)
+        et appelle le Métier.
+        Aucune logique SQL ici !
+    end note
+}
+
+' ==========================================
+'  COUCHE 2 : LOGIQUE MÉTIER (CONTROLEUR)
+' ==========================================
+package "Couche Logique Métier (Contrôleur)" {
+    component "catalogue_ctrl.c\n(Gestion Bibliothèque)" as CatCtrl <<Metier>>
+    component "playlist_ctrl.c\n(Gestion Listes)" as PlayCtrl <<Metier>>
+    component "audio_ctrl.c\n(Logique Lecture)" as AudioCtrl <<Metier>>
+    component "import_service.c\n(Algorithmes Import)" as ImportSvc <<Metier>>
+    component "karaoke_engine.c\n(Synchro Paroles)" as KaraCtrl <<Metier>>
+}
+
+' ==========================================
+'  COUCHE 3 : ACCÈS AUX DONNÉES (MODÈLE)
+' ==========================================
+package "Couche Accès Données & Système (Modèle)" {
+    component "database.c\n(DAO SQLite)" as DB <<Donnees>>
+    component "audio_io.c\n(Wrapper Audio)" as AudioIO <<Donnees>>
+    component "metadata.c\n(Parser Tags)" as Meta <<Donnees>>
+    component "files.c\n(Système Fichiers)" as FileSys <<Donnees>>
+
+    note right of DB
+        Centralise TOUS les
+        appels SQL (SELECT/INSERT)
+        [Source: 61]
+    end note
+}
+
+' ==========================================
+'  BIBLIOTHÈQUES EXTERNES
+' ==========================================
+package "Bibliothèques Externes (Shared Libs)" {
+    component "GTK4" as LibGTK <<Lib>>
+    component "SQLite3" as LibSQL <<Lib>>
+    component "LibSndFile / MPG123" as LibAudio <<Lib>>
+}
+
+' ==========================================
+'  RELATIONS (FLUX DE DÉPENDANCE)
+' ==========================================
+
+' Initialisation
+Main --> GUI : Init
+Main --> DB : Init_Connexion
+
+' Interaction Utilisateur
+GUI --> Callbacks : Connecte Signaux
+GUI ..> LibGTK : Dépend
+
+' Vue -> Métier (L'IHM commande le métier)
+Callbacks --> AudioCtrl : play/pause/next
+Callbacks --> CatCtrl : rechercher/trier
+Callbacks --> PlayCtrl : creer/supprimer
+Callbacks --> ImportSvc : importer_dossier
+Callbacks --> KaraCtrl : activer_mode
+
+' Métier -> Données (Le métier orchestre les données)
+CatCtrl --> DB : get_musiques()
+PlayCtrl --> DB : save_playlist()
+ImportSvc --> FileSys : scan_recursive()
+ImportSvc --> Meta : extract_tags()
+ImportSvc --> DB : insert_musique()
+
+AudioCtrl --> AudioIO : stream_data()
+AudioCtrl --> DB : get_file_path()
+KaraCtrl --> FileSys : lire_fichier_txt()
+
+' Données -> Librairies (Bas niveau)
+DB ..> LibSQL : API SQLite
+AudioIO ..> LibAudio : API Audio
+GUI ..> LibGTK
+
+@enduml

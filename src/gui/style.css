@@ -1,0 +1,41 @@
+/* Dark Mode Theme */
+
+window.dark-theme box, 
+window.dark-theme label, 
+window.dark-theme button, 
+window.dark-theme listbox {
+    background-color: #2d2d2d;
+    color: #ffffff;
+}
+
+window.dark-theme {
+    background-color: #2d2d2d;
+    color: #ffffff;
+}
+
+window.dark-theme listbox row:hover {
+    background-color: #3d3d3d;
+}
+
+window.dark-theme button.flat:hover {
+    background-color: #3d3d3d;
+}
+
+/* Sidebar styling in dark mode */
+window.dark-theme stacksidebar {
+    background-color: #1e1e1e;
+    border-right: 1px solid #333;
+}
+
+window.dark-theme stacksidebar row:selected {
+    background-color: #3e8cd6;
+    color: white;
+}
+
+/* Inputs */
+window.dark-theme entry {
+    background-color: #3d3d3d;
+    color: white;
+    border: 1px solid #555;
+    caret-color: white;
+}

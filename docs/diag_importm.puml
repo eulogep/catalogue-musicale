@@ -1,0 +1,32 @@
+@startuml
+title Séquence : Importation Musique 
+actor "Utilisateur" as User
+
+participant "Interface (GTK)" as IHM
+participant "Import.c (Métier)" as Logic
+participant "Database.c (Data)" as DB
+
+User -> IHM : Clique "Importer Dossier"
+activate IHM
+
+IHM -> Logic : importer_dossier("chemin/du/dossier")
+activate Logic
+
+note right of Logic : Utilise dirent.h pour\nlister les fichiers
+
+loop Pour chaque fichier trouvé (.mp3)
+    Logic -> Logic : Extraire Titre/Artiste
+    
+    Logic -> DB : ajouter_musique(Titre, Chemin...)
+    activate DB
+    DB -> DB : Exécuter INSERT SQL
+    DB --> Logic : Retourne OK
+    deactivate DB
+end
+
+Logic --> IHM : Import terminé
+deactivate Logic
+
+IHM -> IHM : Rafraîchir la liste à l'écran
+deactivate IHM
+@enduml

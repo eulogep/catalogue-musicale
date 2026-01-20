@@ -1,0 +1,25 @@
+@startuml
+title Séquence : Création Playlist 
+actor "Utilisateur" as User
+participant "Interface (GTK)" as IHM
+participant "Playlist.c (Métier)" as Logic
+participant "Database.c (Data)" as DB
+
+User -> IHM : Clique "Nouvelle Playlist"
+IHM -> User : Demande le nom
+User -> IHM : Saisit "Mes Favoris"
+
+IHM -> Logic : creer_playlist("Mes Favoris")
+activate Logic
+
+Logic -> DB : sql_insert_playlist("Mes Favoris")
+activate DB
+note right of DB : Requête SQL :\nINSERT INTO Playlist...
+DB --> Logic : Retourne l'ID généré (ex: 5)
+deactivate DB
+
+Logic --> IHM : Succès (ID: 5)
+deactivate Logic
+
+IHM -> IHM : Affiche "Mes Favoris" dans la liste
+@enduml

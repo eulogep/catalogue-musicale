@@ -1,0 +1,33 @@
+@startuml
+title Séquence : Lecture 
+actor "Utilisateur" as User
+participant "Interface (GTK)" as IHM
+participant "Audio.c (Métier)" as Logic
+participant "Database.c (Data)" as DB
+participant "LibAudio" as Son
+
+User -> IHM : Double-clique sur une musique (ID=12)
+activate IHM
+
+IHM -> Logic : jouer_musique(id=12)
+activate Logic
+
+note right of Logic : Besoin du chemin fichier\npour lancer le son
+
+Logic -> DB : get_chemin_fichier(12)
+activate DB
+DB --> Logic : Retourne "C:/Music/song.mp3"
+deactivate DB
+
+Logic -> Son : open("C:/Music/song.mp3")
+Logic -> Son : play()
+activate Son
+Son --> Logic : Lecture démarrée
+deactivate Son
+
+Logic --> IHM : OK
+deactivate Logic
+
+IHM -> IHM : Changer icône en "Pause"
+deactivate IHM
+@enduml

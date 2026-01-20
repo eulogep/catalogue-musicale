@@ -1,0 +1,161 @@
+@startuml
+
+' --- Paramètres de style ---
+skinparam classAttributeIconSize 0
+skinparam class {
+    BackgroundColor White
+    ArrowColor Black
+    BorderColor Black
+}
+
+' ==========================================
+'  STRUCTURES DE DONNÉES (ENTITÉS / MODÈLE)
+' ==========================================
+
+class "Artiste" as Artiste {
+    ' Correspond à struct Artiste
+    + int id
+    + char nom[256]
+    + char biographie[1024]
+    --
+    + artiste_new(char* nom) : Artiste*
+    + artiste_free(Artiste* a) : void
+}
+
+class "Album" as Album {
+    ' Correspond à struct Album
+    + int id
+    + char titre[256]
+    + int annee
+    + char chemin_pochette[512]
+    + int id_artiste_fk
+    --
+    + album_new(char* titre, int annee) : Album*
+    + album_get_cover(Album* a) : char*
+}
+
+class "Musique" as Musique {
+    ' Correspond à struct Musique
+    + int id
+    + char titre[256]
+    + int duree_secondes
+    + char genre[64]
+    + char chemin_fichier[512]
+    + int num_piste
+    + int annee
+    ' Relations (Pointeurs ou ID étrangers)
+    + int id_album_fk
+    + int id_artiste_fk
+    --
+    + musique_new_from_file(char* path) : Musique* "memoire"
+    + musique_load_metadata(Musique* m) : void "infos"
+    + musique_print_info(Musique* m) : void "infos"
+    + musique_free(Musique* m) : void "libere mémoire"
+}
+
+class "Paroles" as Paroles {
+    ' Correspond à struct Paroles (Karaoké)
+    + int id
+    + int id_musique_fk
+    + char langue[4]
+    + char chemin_fichier_txt[512]
+    + LigneParole* lignes_sync
+    --
+    + paroles_load(char* path) : Paroles*
+    + paroles_get_text_at(Paroles* p, int timestamp) : char*
+}
+
+class "LigneParole" as LigneParole {
+    ' Structure pour la synchro (liste chaînée)
+    + int timestamp_ms
+    + char texte[256]
+    + LigneParole* suivant
+}
+
+class "Playlist" as Playlist {
+    ' Correspond à struct Playlist
+    + int id
+    + char nom[128]
+    + char date_creation[20]
+    + int nombre_pistes
+    + int duree_totale
+    + MaillonPlaylist* tete_liste
+    --
+    + playlist_create(char* nom) : Playlist*
+    + playlist_add_musique(Playlist* p, Musique* m) : void "Insertion"
+    + playlist_remove_musique(Playlist* p, int pos) : void "supprimer"
+    + playlist_aleatoire(Playlist* p) : void "Melange des sons"
+    + playlist_save_db(Playlist* p, sqlite3* db) : int "Sauvegarde du son"
+}
+
+class "MaillonPlaylist" as MaillonPlaylist {
+    ' Liste chaînée pour gérer l'ordre dans la playlist
+    + Musique* musique
+    + MaillonPlaylist* suivant
+    + MaillonPlaylist* precedent
+}
+
+' ==========================================
+'  STRUCTURES DE GESTION (CONTROLEURS)
+' ==========================================
+
+class "ContexteApplication" as AppContext {
+    ' Singleton contenant l'état global
+    + GtkApplication* gtk_app
+    + GtkWidget* fenetre_principale
+    + sqlite3* db_connexion
+    + LecteurAudio* lecteur
+    + Playlist* playlist_courante
+    --
+    + app_init() : ContexteApplication* "Démarrage"
+    + app_run(ContexteApplication* app) : int "boucle principale interface"
+    + app_cleanup(ContexteApplication* app) : void "Fermeture et"
+}
+
+class "LecteurAudio" as LecteurAudio {
+    ' Moteur audio
+    + int etat_actuel
+    + float volume
+    + int position_ms
+    + Musique* musique_en_cours
+    + Paroles* paroles_en_cours
+    --
+    + lecteur_play(char* chemin) : int
+    + lecteur_pause() : void "controle"
+    + lecteur_stop() : void "controle"
+    + lecteur_seek(int ms) : void "BARRE DE PROGRESSION"
+}
+
+class "DatabaseManager" as DBManager {
+    ' Module d'accès aux données (statique)
+    --
+    + db_init(char* filename) : sqlite3* "Connexion"
+    + db_insert_musique(sqlite3* db, Musique* m) : int "Stock"
+    + db_get_all_artistes(sqlite3* db) : Artiste**
+    + db_find_doublons(sqlite3* db, char* hash) : int "verification doublons"
+}
+
+' ==========================================
+'  RELATIONS
+' ==========================================
+
+' Organisation Hiérarchique (Musique appartient à Album qui appartient à Artiste)
+Artiste "1" -- "0..*" Album : A produit >
+Album "1" -- "1..*" Musique : Contient >
+Artiste "1" -- "0..*" Musique : A composé >
+
+' Gestion Playlist (Relation N-N via liste chaînée)
+Playlist "1" *-- "0..*" MaillonPlaylist : Compose
+MaillonPlaylist "1" --> "1" Musique : Pointe vers
+
+' Extension Karaoké
+Musique "1" -- "0..1" Paroles : Possède >
+Paroles "1" *-- "1..*" LigneParole : Contient lignes
+
+' Architecture Runtime
+AppContext "1" o-- "1" LecteurAudio : Contrôle
+AppContext "1" o-- "1" Playlist : Joue
+AppContext ..> DBManager : Utilise
+LecteurAudio --> Musique : Lit le fichier de
+
+@enduml

@@ -1,0 +1,36 @@
+@startuml
+title États du Lecteur Audio 
+hide empty description
+
+' État initial
+[*] --> Arret : Lancement App
+
+state Arret {
+    Arret : Aucune musique chargée
+    Arret : Curseur à 0
+    Arret : Ressource audio libérée
+}
+
+state Lecture {
+    Lecture : Fichier ouvert
+    Lecture : Flux audio en cours
+    Lecture : Update barre progression
+}
+
+state Pause {
+    Pause : Flux suspendu
+    Pause : Position mémorisée
+}
+
+' Transitions logiques
+Arret --> Lecture : Clic "Play" (Fichier chargé)
+Lecture --> Pause : Clic "Pause"
+Pause --> Lecture : Clic "Reprise"
+Lecture --> Arret : Clic "Stop" OU Fin du titre
+Pause --> Arret : Clic "Stop"
+
+' Gestion d'erreur simple
+Lecture --> Arret : Erreur (Fichier corrompu)
+note on link : Affiche message erreur
+
+@enduml
