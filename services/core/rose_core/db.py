@@ -129,6 +129,40 @@ MIGRATIONS = {
       analyzed_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
     """,
+    # v8 : fournisseurs d'IA (activation admin, consentement par utilisateur, connexion ChatGPT chiffrée)
+    8: """
+    CREATE TABLE IF NOT EXISTS ai_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS ai_provider (
+      provider_id  TEXT PRIMARY KEY,
+      enabled      INTEGER NOT NULL DEFAULT 0,
+      accept_costs INTEGER NOT NULL DEFAULT 0,
+      changed_by   TEXT,
+      changed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS ai_consent (
+      user_id       INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      provider_id   TEXT NOT NULL,
+      share_profile INTEGER NOT NULL DEFAULT 0,      -- 1 = envoyer aussi artistes/titres préférés
+      granted_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (user_id, provider_id)
+    );
+    CREATE TABLE IF NOT EXISTS ai_oauth_pending (
+      state_sha256 TEXT PRIMARY KEY,
+      user_id      INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      nonce        TEXT NOT NULL,
+      verifier     BLOB NOT NULL,                    -- chiffré
+      created_at   REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS chatgpt_link (
+      user_id       INTEGER PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
+      client_id     TEXT NOT NULL,
+      account_sub   TEXT,
+      account_email TEXT,
+      access_token  BLOB,                            -- chiffré (ROSE_SECRETS_KEY)
+      refresh_token BLOB,                            -- chiffré
+      expires_at    REAL NOT NULL DEFAULT 0
+    );
+    """,
 }
 
 

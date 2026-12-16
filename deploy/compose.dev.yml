@@ -46,10 +46,22 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
+      - "127.0.0.1:1455:8080"   # retour de « Continuer avec ChatGPT » (http://127.0.0.1:1455/auth/callback)
     environment:
       ROSE_CORE_TOKEN: ${ROSE_CORE_TOKEN:-}  # obligatoire (>= 24 caractères, jamais commité) : Rose Core refuse de démarrer sans
       ROSE_PODCASTS_ENABLED: ${ROSE_PODCASTS_ENABLED:-0}  # 1 = récupérer les flux RSS approuvés (réseau sortant)
       ROSE_MB_ENABLED: ${ROSE_MB_ENABLED:-0}              # 1 = propositions MusicBrainz (réseau sortant)
+      # IA : tout fournisseur reste désactivé tant qu'un admin ne l'active pas ; clés jamais commitées.
+      ROSE_SECRETS_KEY: ${ROSE_SECRETS_KEY:-}             # chiffre les jetons ChatGPT (python -m rose_core.secretbox)
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
+      ROSE_OLLAMA_URL: ${ROSE_OLLAMA_URL:-http://host.docker.internal:11434/v1}  # Ollama installé sur le Mac
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ${ROSE_INBOX_DIR:-./.rose/inbox}:/inbox:ro
       - ${ROSE_STORE_DIR:-./.rose/store}:/store

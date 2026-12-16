@@ -133,3 +133,13 @@ Feu vert donné par l'utilisateur le 2026-12-16 (« t'as mon feu vert »). Premi
 
 Confidentialité : calcul local, à partir de ton seul historique ; aucun mélange entre utilisateurs, rien envoyé à un tiers.
 Tests : 61 pytest OK, couverture 94 %. Nouvelle dépendance : numpy 2.5.5 (BSD-3-Clause, pip-audit sans alerte).
+
+## Phase 3 — fournisseurs d'IA multiples (2026-12-16) · demande de l'utilisateur
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Interface commune : ChatGPT (abonnement), OpenAI, Claude, Gemini (US) ; DeepSeek, Qwen, Kimi, GLM (CN) ; Ollama (local) | TESTED avec un réseau simulé ; **aucun appel réel** (hôtes non autorisés depuis l'environnement cloud) | `rose_core/ai.py`, `tests/test_ai.py` |
+| « Sign in with ChatGPT » (OAuth + PKCE, parcours open source local, jetons chiffrés, rafraîchissement, révocation) | TESTED (simulé) ; à essayer sur ton Mac | `POST /ai/chatgpt/login`, `/auth/callback` |
+| Garde-fous : désactivé par défaut, acceptation des coûts par un admin, consentement par fournisseur, second consentement pour le profil d'écoute, audit sans contenu | TESTED | D-019 |
+
+Nouvelle dépendance : cryptography 51.0.1 (Apache-2.0/BSD, pip-audit sans alerte). Tests : 67 pytest OK, couverture 93 %.
+Points à vérifier au premier essai réel : nom exact du paramètre de retour portant le `client_id` délivré par OpenAI, et liste des modèles de ton compte. OpenAI présente « Sign in with ChatGPT » comme un aperçu.

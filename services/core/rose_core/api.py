@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from . import db as dbmod
@@ -25,6 +25,8 @@ from . import history as hist
 from . import podcasts as pod
 from . import reco
 from . import analysis as ana
+from . import ai
+from .secretbox import SecretBox, SecretsUnavailable
 
 
 class ImportRequest(BaseModel):
@@ -68,6 +70,22 @@ class DjRequest(BaseModel):
     start: int | None = None
 
 
+class ProviderSettings(BaseModel):
+    enabled: bool
+    accept_costs: bool = False
+
+
+class ConsentRequest(BaseModel):
+    share_profile: bool = False
+
+
+class ChatRequest(BaseModel):
+    provider: str = Field(max_length=32)
+    model: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9._:/@-]+$")
+    message: str = Field(min_length=1, max_length=ai.MESSAGE_MAX)
+    share_profile: bool = False
+
+
 class LoginRequest(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
@@ -76,7 +94,8 @@ class LoginRequest(BaseModel):
 def create_app(token: str | None = None, db_path: str | None = None,
                inbox: str | None = None, store: str | None = None,
                musicbrainz: MusicBrainzClient | None = None, podcasts_enabled: bool | None = None,
-               podcast_transport=None, podcast_resolve=None, podcast_min_interval_s: int | None = None) -> FastAPI:
+               podcast_transport=None, podcast_resolve=None, podcast_min_interval_s: int | None = None,
+               ai_transport=None, secrets_key: str | None = None) -> FastAPI:
     token = token or os.environ.get("ROSE_CORE_TOKEN")
     if not token or len(token) < 24:
         raise RuntimeError("ROSE_CORE_TOKEN manquant ou trop court (24 caractères minimum)")
@@ -90,6 +109,8 @@ def create_app(token: str | None = None, db_path: str | None = None,
         podcasts_enabled = os.environ.get("ROSE_PODCASTS_ENABLED") == "1"
     net = {k: v for k, v in (("transport", podcast_transport), ("resolve", podcast_resolve)) if v is not None}
     pod_interval = pod.MIN_REFRESH_S if podcast_min_interval_s is None else podcast_min_interval_s
+    box = SecretBox(secrets_key)
+    ai_net = ai_transport or ai.http_transport
     lock = threading.Lock()  # SQLite : une écriture à la fois
     app = FastAPI(title="Rose Core", version="0.2.0")
 
@@ -477,5 +498,145 @@ def create_app(token: str | None = None, db_path: str | None = None,
             raise HTTPException(404, f"introuvables ou non analysés : {missing}")
         tracks = [dict(zip(["id", "title", "artist", "bpm", "camelot", "key"], r)) for r in rows]
         return ana.dj_order(tracks, req.start)
+
+    # --- Fournisseurs d'IA (Phase 3) ---------------------------------------------------------
+    chatgpt = ai.ChatGPTAuth(conn, box, ai_net, lock)
+
+    def provider(provider_id: str) -> ai.Provider:
+        try:
+            return ai.provider_or_404(provider_id)
+        except KeyError:
+            raise HTTPException(404, "fournisseur inconnu") from None
+
+    def configured(p: ai.Provider, user: User) -> bool:
+        if p.kind == "chatgpt_plan":
+            return chatgpt.status(user.id)["connected"]
+        return p.key_env is None or bool(os.environ.get(p.key_env, "").strip())
+
+    @app.get("/ai/providers")
+    def ai_providers(user: User = Depends(person)):
+        return [{"id": p.id, "label": p.label, "origin": p.origin, "paid": p.paid,
+                 "enabled": ai.is_enabled(conn, p.id), "configured": configured(p, user),
+                 "my_consent": ai.consent_of(conn, user.id, p.id)} for p in ai.PROVIDERS.values()]
+
+    @app.post("/ai/providers/{provider_id}/settings")
+    def ai_provider_settings(provider_id: str, req: ProviderSettings, user: User = Depends(admin)):
+        p = provider(provider_id)
+        if req.enabled and p.paid and not req.accept_costs:
+            raise HTTPException(400, f"{p.label} est facturé à l'usage : confirmer accept_costs=true")
+        with lock:
+            conn.execute("INSERT INTO ai_provider(provider_id, enabled, accept_costs, changed_by) VALUES (?,?,?,?)"
+                         " ON CONFLICT(provider_id) DO UPDATE SET enabled=excluded.enabled, accept_costs=excluded.accept_costs,"
+                         " changed_by=excluded.changed_by, changed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+                         (p.id, int(req.enabled), int(req.accept_costs), user.username))
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, "ai.provider." + ("enable" if req.enabled else "disable"), f"ai:{p.id}",
+                          f"accept_costs={req.accept_costs}"))
+            conn.commit()
+        return {"id": p.id, "enabled": req.enabled}
+
+    @app.put("/ai/consent/{provider_id}")
+    def ai_consent(provider_id: str, req: ConsentRequest, user: User = Depends(person)):
+        p = provider(provider_id)
+        with lock:
+            conn.execute("INSERT INTO ai_consent(user_id, provider_id, share_profile) VALUES (?,?,?)"
+                         " ON CONFLICT(user_id, provider_id) DO UPDATE SET share_profile=excluded.share_profile,"
+                         " granted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')", (user.id, p.id, int(req.share_profile)))
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, "ai.consent.grant", f"ai:{p.id}", f"share_profile={req.share_profile}"))
+            conn.commit()
+        return {"provider": p.id, **ai.consent_of(conn, user.id, p.id)}
+
+    @app.delete("/ai/consent/{provider_id}")
+    def ai_consent_revoke(provider_id: str, user: User = Depends(person)):
+        p = provider(provider_id)
+        with lock:
+            conn.execute("DELETE FROM ai_consent WHERE user_id=? AND provider_id=?", (user.id, p.id))
+            conn.execute("INSERT INTO audit_log(actor, action, target) VALUES (?,?,?)",
+                         (user.username, "ai.consent.revoke", f"ai:{p.id}"))
+            conn.commit()
+        return {"provider": p.id, "consent": None}
+
+    def usable(p: ai.Provider, user: User):
+        if not ai.is_enabled(conn, p.id):
+            raise HTTPException(409, f"{p.label} n'est pas activé (un admin doit l'activer)")
+        if ai.consent_of(conn, user.id, p.id) is None:
+            raise HTTPException(403, f"ton consentement est requis avant d'utiliser {p.label} (PUT /ai/consent/{p.id})")
+
+    def bearer_for(p: ai.Provider, user: User) -> str | None:
+        try:
+            return chatgpt.access_token(user.id) if p.kind == "chatgpt_plan" else None
+        except SecretsUnavailable as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.get("/ai/providers/{provider_id}/models")
+    def ai_models(provider_id: str, user: User = Depends(person)):
+        p = provider(provider_id)
+        usable(p, user)
+        try:
+            return ai.list_models(p, ai_net, bearer_for(p, user))
+        except ai.AIRefused as e:
+            raise HTTPException(409, str(e)) from e
+        except ai.AIError as e:
+            raise HTTPException(502, str(e)) from e
+
+    @app.post("/ai/chat")
+    def ai_chat(req: ChatRequest, user: User = Depends(person)):
+        p = provider(req.provider)
+        usable(p, user)
+        consent = ai.consent_of(conn, user.id, p.id)
+        if req.share_profile and not consent["share_profile"]:
+            raise HTTPException(403, f"tu n'as pas autorisé l'envoi de ton profil d'écoute à {p.label}")
+        model = req.model or os.environ.get(f"ROSE_AI_MODEL_{p.id.upper()}", "").strip()
+        if not model:
+            raise HTTPException(400, f"choisis un modèle (GET /ai/providers/{p.id}/models)")
+        system = ai.SYSTEM_PROMPT
+        if req.share_profile:
+            with lock:
+                profile = ai.listening_profile(conn, user.id)
+            if profile:
+                system += "\n\nProfil d'écoute partagé avec l'accord de l'utilisateur :\n" + profile
+        try:
+            answer = ai.complete(p, model, system, req.message, ai_net, bearer_for(p, user))
+        except ai.AIRefused as e:
+            raise HTTPException(409, str(e)) from e
+        except ai.AIError as e:
+            raise HTTPException(502, str(e)) from e
+        with lock:  # trace sans contenu
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, "ai.chat", f"ai:{p.id}",
+                          f"model={model} share_profile={req.share_profile} in={len(req.message)} out={len(answer)}"))
+            conn.commit()
+        return {"provider": p.id, "model": model, "answer": answer}
+
+    @app.post("/ai/chatgpt/login")
+    def chatgpt_login(user: User = Depends(person)):
+        try:
+            return {"authorize_url": chatgpt.start(user.id), "redirect_uri": ai.REDIRECT_URI}
+        except ai.AIRefused as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.get("/auth/callback", response_class=HTMLResponse)
+    def chatgpt_callback(state: str = "", code: str = "", client_id: str | None = None, error: str | None = None):
+        def page(msg: str, status: int) -> HTMLResponse:
+            return HTMLResponse(f"<!doctype html><meta charset=utf-8><title>Rose</title><p>{msg}</p>", status_code=status)
+        if error or not state or not code or len(state) > 200 or len(code) > 2000:
+            return page("Connexion à ChatGPT annulée ou incomplète. Tu peux fermer cet onglet.", 400)
+        try:
+            chatgpt.callback(state, code, client_id)
+        except (ai.AIError, SecretsUnavailable):
+            return page("La connexion à ChatGPT a échoué. Recommence depuis Rose.", 400)
+        return page("Rose est connecté à ton compte ChatGPT. Tu peux fermer cet onglet.", 200)
+
+    @app.get("/ai/chatgpt/status")
+    def chatgpt_status(user: User = Depends(person)):
+        return chatgpt.status(user.id)
+
+    @app.post("/ai/chatgpt/logout")
+    def chatgpt_logout(user: User = Depends(person)):
+        confirmed = chatgpt.disconnect(user.id)
+        note = None if confirmed else ("Jetons effacés dans Rose, mais la révocation chez OpenAI n'est pas confirmée : "
+                                       "retire Rose dans ChatGPT (Réglages → Sécurité et connexion → Sign in with ChatGPT).")
+        return {"connected": False, "revoked_at_openai": confirmed, "note": note}
 
     return app

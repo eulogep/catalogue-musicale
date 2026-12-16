@@ -10,3 +10,5 @@
 | R6 | Dépendance à Navidrome | Faible | Technique | Contrat OpenSubsonic, alternatives Gonic/LMS | Mitigé |
 | R7 | Inventaire Hermes/Contabo impossible → intégration à l'aveugle | Haute | Planning | Aucune intégration avant audit (B04, B23) | Ouvert |
 | R8 | Lecteur Rose : injection de commandes mpg123 via nom de fichier | Moyenne | Sécurité locale | B07 | Ouvert |
+| R-IA1 | Données envoyées à un fournisseur d'IA (US ou Chine) | Moyenne | Confidentialité | Désactivé par défaut, consentement par fournisseur, profil d'écoute soumis à un second accord ; Ollama local recommandé pour la confidentialité | Ouvert (maîtrisé) |
+| R-IA2 | Coûts des clés API | Faible | Budget | Activation par un admin avec `accept_costs` ; aucun appel automatique | Ouvert (maîtrisé) |
