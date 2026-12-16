@@ -28,7 +28,7 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B22 | Skills Hermes (contrats `SKILLS_REGISTRY.md`) | P2 | 5 | B04 |
 | B23 | Audit Euloge Cloud / Contabo | P2 | 5 | accès |
 | B24 | Liste des abonnements payants remplaçables (axe 24) | P2 | 3 | liste des abonnements de l'utilisateur |
-| B25 | Comptes utilisateurs + rôles dans Rose Core, isolation par propriétaire, tests IDOR | P1 | 1 | — |
+| B25 | Comptes utilisateurs + rôles dans Rose Core, isolation par propriétaire, tests IDOR | P1 | 1 | — | **FAIT** |
 | B26 | Navidrome indexe des fichiers tronqués à 10 000 titres : n'exposer à Navidrome que `library/` validé par Rose Core | P1 | 1 | B12 |
 | B27 | Rose desktop ↔ Rose Core (import via l'API au lieu du scan direct) | P2 | 2 | B25 |
 | B28 | Pipeline SBOM + Trivy quand le débit Docker Hub le permet (ou via la CI) | P1 | 1 | — |

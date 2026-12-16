@@ -24,7 +24,10 @@ Périmètre : code C existant (lecture), dépôt Git, choix d'architecture. Aucu
 - Hermes : compte de service lecture seule par défaut, aucune commande shell, suppression soumise à validation.
 
 ## Rose Core (Phase 1) — contrôles en place et testés
-- Jeton de service obligatoire (≥ 24 caractères, comparaison à temps constant) ; comptes/rôles : NOT STARTED.
+- Jeton de service (≥ 24 caractères, comparaison à temps constant) limité à l'administration des comptes (403 ailleurs).
+- Comptes `admin` / `member` : mots de passe scrypt salés (≥ 12 caractères), sessions opaques 24 h dont seul le SHA-256 est stocké, déconnexion, 5 échecs/minute par compte puis blocage temporaire, même message et même coût de calcul pour un compte inexistant.
+- Isolation : un membre ne voit que ses imports et sa bibliothèque ; l'objet d'un autre répond **404** ; un doublon importé par un autre utilisateur ne révèle ni identifiant ni emplacement. Validation de quarantaine réservée aux admins. Couvert par des tests IDOR.
+- Limites connues : pas de HTTPS intégré (à placer derrière un reverse proxy TLS), pas de rotation automatique des sessions, limiteur de tentatives en mémoire (remis à zéro au redémarrage).
 - Import confiné à la boîte de dépôt montée en lecture seule ; `../`, chemins absolus externes et liens symboliques refusés (tests).
 - `ffprobe` sans shell, `--` avant le chemin, limites CPU 15 s / mémoire 1 Gio / délai 20 s ; tags tronqués à 512 caractères.
 - Fichiers stockés sous un nom dérivé du SHA-256 (jamais le nom d'origine).

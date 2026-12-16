@@ -1,10 +1,39 @@
+"""Connexion SQLite + migrations versionnées (PRAGMA user_version)."""
 import sqlite3
 from importlib.resources import files
 from pathlib import Path
+
+MIGRATIONS = {
+    # v2 : comptes utilisateurs, sessions, propriétaire des imports et fichiers
+    2: """
+    CREATE TABLE IF NOT EXISTS app_user (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      role          TEXT NOT NULL CHECK (role IN ('admin','member')),
+      created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      disabled      INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS user_session (
+      token_sha256 TEXT PRIMARY KEY,               -- le jeton en clair n'est jamais stocké
+      user_id      INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      expires_at   REAL NOT NULL
+    );
+    ALTER TABLE import_job ADD COLUMN owner_id INTEGER REFERENCES app_user(id);
+    ALTER TABLE audio_file ADD COLUMN owner_id INTEGER REFERENCES app_user(id);
+    CREATE INDEX IF NOT EXISTS ix_import_job_owner ON import_job(owner_id);
+    CREATE INDEX IF NOT EXISTS ix_audio_file_owner ON audio_file(owner_id, location);
+    """,
+}
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
     db = sqlite3.connect(path, check_same_thread=False)
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(files("rose_core").joinpath("schema.sql").read_text(encoding="utf-8"))
+    version = db.execute("PRAGMA user_version").fetchone()[0] or 1
+    for target in sorted(MIGRATIONS):
+        if version < target:
+            db.executescript(f"BEGIN; {MIGRATIONS[target]} PRAGMA user_version = {target}; COMMIT;")
+            version = target
     return db

@@ -89,10 +89,10 @@ def audit(db: sqlite3.Connection, actor: str, action: str, target: str, detail: 
 
 
 def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, source_id: str,
-           claim: LicenseClaim, actor: str) -> dict:
+           claim: LicenseClaim, actor: str, owner_id: int | None = None) -> dict:
     """Soumet un fichier. Idempotent : un même contenu (SHA-256) n'est stocké qu'une fois."""
-    job_id = db.execute("INSERT INTO import_job(submitted_path, status) VALUES (?, 'PENDING')",
-                        (submitted_path,)).lastrowid
+    job_id = db.execute("INSERT INTO import_job(submitted_path, status, owner_id) VALUES (?, 'PENDING', ?)",
+                        (submitted_path, owner_id)).lastrowid
 
     def finish(status: str, reason: str, **cols) -> dict:
         sets = ", ".join(f"{k}=?" for k in cols)
@@ -120,9 +120,12 @@ def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, sour
         return finish("REJECTED", str(e))
 
     digest = sha256_of(path)
-    existing = db.execute("SELECT id, location FROM audio_file WHERE sha256=?", (digest,)).fetchone()
+    existing = db.execute("SELECT id, location, owner_id FROM audio_file WHERE sha256=?", (digest,)).fetchone()
     if existing:
-        return finish("DUPLICATE", f"contenu déjà présent ({existing[1]})", sha256=digest, audio_file_id=existing[0])
+        if existing[2] == owner_id:
+            return finish("DUPLICATE", f"contenu déjà présent ({existing[1]})", sha256=digest, audio_file_id=existing[0])
+        # Ne rien révéler de la bibliothèque d'un autre utilisateur (ni identifiant ni emplacement)
+        return finish("DUPLICATE", "contenu déjà présent sur le serveur")
 
     lic_id = db.execute(
         "INSERT INTO content_license(source_id, license_code, authorization_ref, declared_by, can_stream)"
@@ -136,10 +139,10 @@ def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, sour
     shutil.copyfile(path, dest)  # l'original reste intact dans la boîte de dépôt
     t = info["tags"]
     af_id = db.execute(
-        "INSERT INTO audio_file(sha256, stored_path, location, format, duration_s, size_bytes, title, artist, album, license_id)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO audio_file(sha256, stored_path, location, format, duration_s, size_bytes, title, artist, album,"
+        " license_id, owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (digest, str(rel), location, info["format"], info["duration"], size,
-         t.get("title"), t.get("artist"), t.get("album"), lic_id)).lastrowid
+         t.get("title"), t.get("artist"), t.get("album"), lic_id, owner_id)).lastrowid
     return finish(decision.value, reason, sha256=digest, audio_file_id=af_id, license_id=lic_id)
 
 

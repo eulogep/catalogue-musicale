@@ -78,7 +78,7 @@ Feu vert donné par l'utilisateur le 2026-12-16 (titulaire unique des droits, li
 | Navidrome en Docker local + benchmarks | TESTED | `deploy/compose.dev.yml`, `BENCHMARK_RESULTS.md` |
 | Rose Core (gouvernance, import, quarantaine, validation humaine) | TESTED (16 tests, 93 %) | `services/core/` |
 | Chaîne bout en bout Rose Core → Navidrome | TESTED | 10 publiés visibles, 10 en quarantaine invisibles |
-| Comptes utilisateurs / rôles | NOT STARTED | B25 |
+| Comptes utilisateurs / rôles + isolation (IDOR) | TESTED (26 tests au total, couverture 95 %) | `services/core/rose_core/auth.py`, `tests/test_auth.py` |
 | Test sur iPhone | **BLOCKED** (nécessite ton iPhone) | procédure ci-dessous |
 | SBOM / Trivy | NOT STARTED | B28 |
 
@@ -95,4 +95,4 @@ Je n'ai pas vérifié ces applications iOS sur un appareil réel.
 ## Validations humaines nécessaires
 - Provenance de `test.mp3` / `test2.wav` (toujours ouverte).
 - Accès Hermes / Contabo (toujours BLOCKED).
-- Ordre de la suite : comptes utilisateurs (B25) puis enrichissement Phase 2, ou d'abord le test iPhone.
+- Retrait de `test.mp3` / `test2.wav` du dépôt public (proposé, en attente).

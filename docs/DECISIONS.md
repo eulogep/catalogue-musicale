@@ -11,3 +11,4 @@
 | 2026-12-16 | D-007 | Licence du dépôt : GPL-3.0-or-later (propriétaire seul titulaire des droits, demande d'une licence open source) | IMPLEMENTED |
 | 2026-12-16 | D-008 | Rose Core sans ORM (sqlite3 standard) et sans mutagen : ffprobe pour valider et lire les tags (moins de dépendances, pas de GPL importé) | IMPLEMENTED |
 | 2026-12-16 | D-009 | Navidrome ne voit que `library/` (fichiers validés par Rose Core), jamais la boîte de dépôt ni la quarantaine | IMPLEMENTED, TESTED |
+| 2026-12-16 | D-010 | Comptes Rose Core : scrypt (bibliothèque standard), jetons de session opaques hachés en base, rôles admin/member, isolation par propriétaire ; pas de JWT (révocation simple) | IMPLEMENTED, TESTED |

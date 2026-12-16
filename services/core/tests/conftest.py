@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from rose_core.api import create_app
 
 TOKEN = "t" * 32
+PASSWORD = "correct horse battery"
 
 
 def make_audio(path: Path, freq=440, title="Rose Test", fmt_args=("-c:a", "flac")):
@@ -18,13 +19,31 @@ def make_audio(path: Path, freq=440, title="Rose Test", fmt_args=("-c:a", "flac"
     return path
 
 
+def bearer(t):
+    return {"Authorization": f"Bearer {t}"}
+
+
+def new_user(client, username, role="member"):
+    r = client.post("/users", json={"username": username, "password": PASSWORD, "role": role}, headers=bearer(TOKEN))
+    assert r.status_code == 201, r.text
+    r = client.post("/auth/login", json={"username": username, "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    return r.json()["token"]
+
+
 @pytest.fixture
-def env(tmp_path):
+def app_env(tmp_path):
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
         pytest.skip("ffmpeg/ffprobe requis")
     inbox, store = tmp_path / "inbox", tmp_path / "store"
     inbox.mkdir(); store.mkdir()
     app = create_app(token=TOKEN, db_path=str(tmp_path / "core.db"), inbox=str(inbox), store=str(store))
-    client = TestClient(app)
-    client.headers["Authorization"] = f"Bearer {TOKEN}"
-    return client, inbox, store, tmp_path
+    return TestClient(app), inbox, store, tmp_path
+
+
+@pytest.fixture
+def env(app_env):
+    """Client connecté en tant qu'admin (rétro-compatibilité des tests d'import)."""
+    client, inbox, store, tmp = app_env
+    client.headers["Authorization"] = f"Bearer {new_user(client, 'admin1', 'admin')}"
+    return client, inbox, store, tmp

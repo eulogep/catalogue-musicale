@@ -38,7 +38,7 @@ Limites : pas de pic mémoire mesuré pendant le scan, pas de concurrence, rése
 ## Phase 1 — Rose Core
 | Mesure | Résultat |
 |---|---|
-| Tests pytest | 16/16 OK, couverture 93 % (`coverage`, seuil CI 80 %) |
+| Tests pytest | 26/26 OK (dont 10 sur l'authentification et l'isolation), couverture 95 % (`coverage`, seuil CI 80 %) |
 | pip-audit | Aucune vulnérabilité connue |
 | Bout en bout (uvicorn local + Navidrome) | 20 fichiers soumis : 10 avec licence CC0 → PUBLISHED, 10 sans licence → QUARANTINE ; Navidrome monté sur `library/` indexe **exactement les 10 titres publiés** |
 | Image Docker | **Non construite localement** (dépôts apt Debian hors liste réseau de la session) ; construite par la CI GitHub |
