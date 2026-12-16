@@ -142,7 +142,14 @@ This project was developed as part of a technical challenge. For questions or su
 
 ## 📄 License
 
-This project is developed for educational purposes as part of a technical challenge.
+Copyright (C) 2026 Euloge Mabiala.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+Third-party components keep their own licences (see `docs/MUSIC_TOOLS_REGISTRY.json`).
+Audio content is **not** covered by this licence: see `docs/SOURCE_REGISTRY.md`.
 
 ---
 

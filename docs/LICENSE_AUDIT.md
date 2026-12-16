@@ -1,9 +1,11 @@
 # LICENSE_AUDIT — Phase 0
 
-## 1. Le dépôt lui-même — BLOCKED (décision humaine)
-- **Aucun fichier LICENSE.** README : « developed for educational purposes as part of a technical challenge ».
-- Auteurs cités dans le README : Helle Carmelle, Rivrin Clement ; commit unique par le propriétaire du dépôt.
-- À confirmer par l'utilisateur : droit de modifier et publier ce code, choix d'une licence.
+## 1. Le dépôt lui-même — RÉSOLU (2026-12-16)
+- Le propriétaire du dépôt a déclaré être **seul détenteur des droits** et a demandé une licence open source.
+- Licence retenue : **GPL-3.0-or-later** (`LICENSE`, texte GNU officiel, SHA-256 `3972dc97…986`).
+- Pourquoi : compatible avec les bibliothèques liées (GTK, libmpg123, libsndfile : LGPL ; SQLite : domaine public) et avec les briques
+  copyleft prévues dans Rose Core (mutagen GPL-2.0-or-later, Essentia AGPL-3.0 via combinaison GPL-3/AGPL-3). Une licence permissive (MIT)
+  aurait été possible pour le code C seul, mais aurait imposé de contourner mutagen/Essentia ensuite. Le propriétaire étant seul titulaire, il peut relicencier plus tard.
 
 ## 2. Contenus présents dans le dépôt
 | Fichier | Constat | Action proposée |

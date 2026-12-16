@@ -8,3 +8,4 @@
 | 2026-12-16 | D-004 | Correctifs de build minimaux appliqués au code C (4 fichiers) après baseline | IMPLEMENTED, TESTED |
 | 2026-12-16 | D-005 | yt-dlp, spotDL, ytmusicapi, Downtify(-ng), DroppedNeedle : REJECT | VERIFIED (licences/fonctions lues) |
 | 2026-12-16 | D-006 | Client principal : Rose desktop (C/GTK) d'abord, iPhone via client OpenSubsonic ; PWA en Phase 4 seulement si le besoin se confirme (choix de l'utilisateur) | VERIFIED (décision humaine) |
+| 2026-12-16 | D-007 | Licence du dépôt : GPL-3.0-or-later (propriétaire seul titulaire des droits, demande d'une licence open source) | IMPLEMENTED |
