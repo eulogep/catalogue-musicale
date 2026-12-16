@@ -24,8 +24,22 @@ file(GLOB_RECURSE SOURCES
 # simulation_db.c est un bouchon de test qui redéfinit db_init/db_close (exclu comme dans la commande gcc du README)
 list(FILTER SOURCES EXCLUDE REGEX ".*/src/simulation_db\\.c$")
 
+# Thème de l'interface (style.css) embarqué dans le binaire via GResource :
+# l'appli trouve son thème quel que soit le dossier d'où on la lance.
+find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
+set(ROSE_GRESOURCE_XML ${CMAKE_SOURCE_DIR}/src/gui/rose.gresource.xml)
+set(ROSE_GRESOURCE_C ${CMAKE_BINARY_DIR}/rose_resources.c)
+add_custom_command(
+        OUTPUT ${ROSE_GRESOURCE_C}
+        COMMAND ${GLIB_COMPILE_RESOURCES} --target=${ROSE_GRESOURCE_C}
+                --sourcedir=${CMAKE_SOURCE_DIR}/src/gui --generate-source
+                ${ROSE_GRESOURCE_XML}
+        DEPENDS ${ROSE_GRESOURCE_XML} ${CMAKE_SOURCE_DIR}/src/gui/style.css
+        COMMENT "Compilation des ressources de l'interface (thème Rose)"
+)
+
 # Création de l'exécutable avec tous les fichiers trouvés
-add_executable(music_catalog ${SOURCES})
+add_executable(music_catalog ${SOURCES} ${ROSE_GRESOURCE_C})
 
 # Liaison des bibliothèques
 target_link_libraries(music_catalog

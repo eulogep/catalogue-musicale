@@ -427,3 +427,6 @@ void lecteur_set_eq(int band_idx, double value) {
     send_cmd(cmd);
   }
 }
+
+// Vrai si la lecture est en pause (pour l'icône Play/Pause de l'interface)
+bool lecteur_est_en_pause(void) { return is_paused; }
