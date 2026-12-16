@@ -52,6 +52,6 @@ Les fichiers audio ne sont jamais dupliqués entre couches : seules les métadon
 Prediction (reco/playlist générée) → Actual (écoutes, sauts, sauvegardes) → Evaluation (Precision@K, NDCG@K, couverture, diversité, taux de saut vs baseline « popularité personnelle + récence ») → Feedback (pondérations). Un modèle plus complexe n'est promu que s'il bat la baseline.
 
 ## Points ouverts (validation humaine)
-1. Client principal : Rose desktop C/GTK, PWA web, ou les deux (carte de décision dans le fil).
+1. ~~Client principal~~ — **décidé le 2026-12-16** : Rose desktop d'abord + iPhone via client OpenSubsonic ; PWA en Phase 4 si besoin confirmé (D-006).
 2. Nom produit : « Rose » ou « Euloge Music ».
 3. Hébergement : Mac local, Contabo, ou les deux (Contabo non audité).

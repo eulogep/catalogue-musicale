@@ -4,7 +4,7 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 
 | ID | Item | Prio | Phase | Dépend de |
 |---|---|---|---|---|
-| B01 | Valider ADR-0001/0002/0003 et le client principal | P0 | 0 | utilisateur |
+| B01 | Valider ADR-0001/0002/0003 (client principal : décidé, D-006) | P0 | 0 | utilisateur |
 | B02 | Clarifier licence du dépôt et droits sur le code C des auteurs cités | P0 | 0 | utilisateur |
 | B03 | Confirmer provenance de `test.mp3`, `test2.wav`, `euloge.jpg` ; sinon remplacer par audio synthétique | P0 | 0 | utilisateur |
 | B04 | Donner accès lecture seule à Hermes / dossiers projets (ou export) pour l'inventaire | P0 | 0 | utilisateur |
