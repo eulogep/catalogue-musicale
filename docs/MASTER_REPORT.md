@@ -60,3 +60,39 @@ Aucune fonctionnalité Euloge/Rose OS (serveur, iPhone, IA) n'existe encore.
 
 ## Prochaines étapes (si validé)
 B05–B15 du backlog : CI de sécurité, lecteur Rose sécurisé, Navidrome local sur dataset synthétique, Rose Core avec gouvernance, test iPhone, premiers benchmarks.
+
+---
+
+# Phase 1 — premier incrément (2026-12-16) · Statut : **PARTIAL**
+
+Feu vert donné par l'utilisateur le 2026-12-16 (titulaire unique des droits, licence open source demandée).
+
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Licence GPL-3.0-or-later | IMPLEMENTED | `LICENSE`, `LICENSE_AUDIT.md` §1 |
+| Lecteur Rose sécurisé (S1–S3) | IMPLEMENTED, TESTED | `tests/test_lecteur.c`, CTest |
+| Tests automatisés C (CTest) | TESTED | 3/3 |
+| Nettoyage du suivi Git | IMPLEMENTED | `test_app`, `.idea/` retirés (historique intact) |
+| CI sécurité (Gitleaks, cppcheck, pip-audit) | IMPLEMENTED | `.github/workflows/security.yml`, `core.yml` |
+| Dataset synthétique reproductible | TESTED | `tools/gen_synthetic_library.py` |
+| Navidrome en Docker local + benchmarks | TESTED | `deploy/compose.dev.yml`, `BENCHMARK_RESULTS.md` |
+| Rose Core (gouvernance, import, quarantaine, validation humaine) | TESTED (16 tests, 93 %) | `services/core/` |
+| Chaîne bout en bout Rose Core → Navidrome | TESTED | 10 publiés visibles, 10 en quarantaine invisibles |
+| Comptes utilisateurs / rôles | NOT STARTED | B25 |
+| Test sur iPhone | **BLOCKED** (nécessite ton iPhone) | procédure ci-dessous |
+| SBOM / Trivy | NOT STARTED | B28 |
+
+Coûts : 0 €. Fonctionnalités réellement disponibles : Rose desktop (Linux) ; Navidrome + Rose Core en local via Docker Compose.
+
+## Test iPhone (à faire par toi, ~10 min)
+1. Sur le Mac : `MUSIC_DIR=~/Music/<dossier de test> docker compose -f deploy/compose.dev.yml up -d`.
+2. Pour l'accès depuis l'iPhone sur le même Wi-Fi, remplacer temporairement `127.0.0.1:4533:4533` par `4533:4533` (exposition réseau local seulement).
+3. Ouvrir `http://<IP-du-Mac>:4533` une fois pour créer le compte admin.
+4. Sur l'iPhone, un client OpenSubsonic (ex. Amperfy, gratuit et open source ; ou play:Sub / Substreamer) → serveur `http://<IP-du-Mac>:4533`.
+5. Vérifier : lecture, écran verrouillé, reprise. Remettre `127.0.0.1` ensuite.
+Je n'ai pas vérifié ces applications iOS sur un appareil réel.
+
+## Validations humaines nécessaires
+- Provenance de `test.mp3` / `test2.wav` (toujours ouverte).
+- Accès Hermes / Contabo (toujours BLOCKED).
+- Ordre de la suite : comptes utilisateurs (B25) puis enrichissement Phase 2, ou d'abord le test iPhone.

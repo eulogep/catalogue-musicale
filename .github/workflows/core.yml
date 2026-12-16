@@ -14,11 +14,11 @@ jobs:
       run:
         working-directory: services/core
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pip install -e ".[test]" coverage==7.18.0 pip-audit==2.10.1
       - name: Tests + couverture (seuil 80 %)
         run: |
@@ -29,6 +29,6 @@ jobs:
   image:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build de l'image (non publiée)
         run: docker build -t rose-core:ci services/core

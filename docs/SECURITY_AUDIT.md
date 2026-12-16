@@ -1,14 +1,14 @@
 # SECURITY_AUDIT — Phase 0
 
-Périmètre : code C existant (lecture), dépôt Git, choix d'architecture. Aucun test actif n'a été mené. Outils (Trivy, Semgrep, Gitleaks, OSV-Scanner, Syft/Grype) : **NOT STARTED** (prévus en CI, Phase 1).
+Périmètre : code C existant (lecture), dépôt Git, choix d'architecture. Aucun test actif n'a été mené. Outils : Gitleaks + cppcheck en CI (Phase 1, IMPLEMENTED) ; pip-audit pour Rose Core (IMPLEMENTED) ; Trivy/Syft (SBOM) : NOT STARTED (registre Docker Hub limité en débit depuis la session) ; Semgrep : NOT STARTED.
 
 ## Constats sur le code existant
 | # | Constat | Gravité | Statut |
 |---|---|---|---|
-| S1 | `system("pkill mpg123")` tue tous les mpg123 de l'utilisateur | Moyenne | Ouvert → remplacer par miniaudio ou fork/exec avec PID |
-| S2 | Commande `LOAD <chemin>` écrite dans la FIFO mpg123 : un nom de fichier avec `\n` injecte des commandes mpg123 | Moyenne | Ouvert → rejeter les chemins contenant des caractères de contrôle |
-| S3 | FIFO créée en `0666` à chemin fixe | Faible/Moyenne | Ouvert → `0600` dans `$XDG_RUNTIME_DIR` |
-| S4 | Binaire `test_app` versionné | Faible | Ouvert |
+| S1 | `system("pkill mpg123")` tue tous les mpg123 de l'utilisateur | Moyenne | **Corrigé** (fork/exec, PID suivi, arrêt borné) — TESTED |
+| S2 | Commande `LOAD <chemin>` écrite dans la FIFO mpg123 : un nom de fichier avec `\n` injecte des commandes mpg123 | Moyenne | **Corrigé** (`lecteur_chemin_valide`) — TESTED |
+| S3 | FIFO créée en `0666` à chemin fixe | Faible/Moyenne | **Corrigé** (répertoire `mkdtemp` 0700) — TESTED |
+| S4 | Binaire `test_app` versionné | Faible | **Corrigé** (retiré du suivi) |
 | S5 | Segfault au démarrage (double `set_popover`, use-after-free) | Haute (disponibilité) | **Corrigé** et vérifié sous Xvfb |
 | S6 | `strncpy` sécurisé via `copier_texte_securise` | — | Bonne pratique constatée |
 | S7 | Requêtes SQL paramétrées (71 prepare/bind) | — | Bonne pratique constatée |
@@ -22,3 +22,10 @@ Périmètre : code C existant (lecture), dépôt Git, choix d'architecture. Aucu
 - SSRF : aucune URL arbitraire récupérée côté serveur ; liste blanche par adaptateur de source.
 - Docker : pas de socket Docker monté, bases non exposées, images épinglées par digest.
 - Hermes : compte de service lecture seule par défaut, aucune commande shell, suppression soumise à validation.
+
+## Rose Core (Phase 1) — contrôles en place et testés
+- Jeton de service obligatoire (≥ 24 caractères, comparaison à temps constant) ; comptes/rôles : NOT STARTED.
+- Import confiné à la boîte de dépôt montée en lecture seule ; `../`, chemins absolus externes et liens symboliques refusés (tests).
+- `ffprobe` sans shell, `--` avant le chemin, limites CPU 15 s / mémoire 1 Gio / délai 20 s ; tags tronqués à 512 caractères.
+- Fichiers stockés sous un nom dérivé du SHA-256 (jamais le nom d'origine).
+- Conteneur : utilisateur non root, système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, port lié à 127.0.0.1.

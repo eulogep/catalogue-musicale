@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install dependencies
         run: |
-          sudo apt-get update
+          sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get install -y --no-install-recommends cmake pkg-config libgtk-4-dev libsqlite3-dev libmpg123-dev libsndfile1-dev xvfb mpg123
       - name: Build (CMake)
         run: |
