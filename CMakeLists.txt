@@ -8,6 +8,8 @@ add_compile_options(-Wall -Wextra -Wpedantic -g)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK4 REQUIRED gtk4)
 pkg_check_modules(SQLITE3 REQUIRED sqlite3)
+pkg_check_modules(MPG123 REQUIRED libmpg123)
+pkg_check_modules(SNDFILE REQUIRED sndfile)
 
 # Inclusions (.h)
 include_directories(include)
@@ -19,6 +21,9 @@ file(GLOB_RECURSE SOURCES
         "src/gui/pages/*c"
 )
 
+# simulation_db.c est un bouchon de test qui redéfinit db_init/db_close (exclu comme dans la commande gcc du README)
+list(FILTER SOURCES EXCLUDE REGEX ".*/src/simulation_db\\.c$")
+
 # Création de l'exécutable avec tous les fichiers trouvés
 add_executable(music_catalog ${SOURCES})
 
@@ -26,11 +31,15 @@ add_executable(music_catalog ${SOURCES})
 target_link_libraries(music_catalog
         ${GTK4_LIBRARIES}
         ${SQLITE3_LIBRARIES}
+        ${MPG123_LIBRARIES}
+        ${SNDFILE_LIBRARIES}
         m
 )
 
 target_include_directories(music_catalog PUBLIC
         ${GTK4_INCLUDE_DIRS}
         ${SQLITE3_INCLUDE_DIRS}
+        ${MPG123_INCLUDE_DIRS}
+        ${SNDFILE_INCLUDE_DIRS}
 )
 
