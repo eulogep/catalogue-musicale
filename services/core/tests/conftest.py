@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -48,6 +49,8 @@ def new_user(client, username, role="member"):
 def app_env(tmp_path):
     for tool in ("ffmpeg", "ffprobe", "fpcalc"):
         if shutil.which(tool) is None:
+            if os.environ.get("ROSE_REQUIRE_TOOLS") == "1":  # en CI : un outil manquant est une erreur, pas un saut
+                pytest.fail(f"{tool} requis")
             pytest.skip(f"{tool} requis")
     inbox, store = tmp_path / "inbox", tmp_path / "store"
     inbox.mkdir(); store.mkdir()
