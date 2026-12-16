@@ -50,3 +50,15 @@ Limites : pas de pic mémoire mesuré pendant le scan, pas de concurrence, rése
 | Lecteur avec mpg123 réel (sortie `dummy`) | démarre, FIFO ouverte, chemin piégé `…\nquit` refusé, arrêt propre ; un autre processus mpg123 de l'utilisateur **n'est plus tué** |
 | cppcheck (warning, portability, performance) | 0 constat |
 | Gitleaks (historique complet) | 0 fuite |
+
+## Phase 1 — client iPhone simulé (2026-12-16)
+`tools/sim_ios_client.py` rejoue contre Navidrome v0.65.0 (dataset synthétique 1 000 titres + 1 pochette) les appels OpenSubsonic d'une appli iOS type Amperfy.
+Résultat : **28/28 vérifications réussies** (1 exécution), notamment :
+- authentification jeton+sel, mauvais mot de passe refusé (code 40), 8 extensions OpenSubsonic annoncées ;
+- navigation artistes → albums → titres, `search3`, pochette 300 px (image/jpeg) ;
+- stream brut identique octet pour octet au fichier d'origine (SHA-256), `Accept-Ranges: bytes`, réponses 206 pour `bytes=0-1` (sonde AVPlayer) et `bytes=N-` (reprise) ;
+- transcodage MP3 et Opus 128k décodables par ffprobe, durée ±0,1 s ;
+- scrobble (en cours + terminé → compteur), favoris, playlists (création, modification, suppression), file d'attente sauvegardée et restaurée à 42 s, 5 streams transcodés en parallèle, endpoint `download`.
+
+**Non couvert (nécessite un iPhone réel)** : lecture en arrière-plan, contrôles de l'écran verrouillé, Bluetooth/AirPlay/CarPlay, coupures réseau Wi-Fi ↔ 4G, cache hors ligne de l'appli, comportement des applis tierces elles-mêmes.
+Remarque droits : Navidrome sert `download` à tout utilisateur connecté ; c'est acceptable parce que seuls les fichiers validés par Rose Core sont exposés (D-009), mais une restriction par licence n'existe pas encore côté Navidrome.
