@@ -23,6 +23,7 @@ from .importer import ImportRefused, Settings, approve, submit
 from .musicbrainz import MusicBrainzClient
 from . import history as hist
 from . import podcasts as pod
+from . import reco
 
 
 class ImportRequest(BaseModel):
@@ -409,5 +410,21 @@ def create_app(token: str | None = None, db_path: str | None = None,
             conn.execute("DELETE FROM podcast_feed WHERE id=?", (feed_id,))
             conn.commit()
         return {"deleted": feed_id}
+
+    # --- Recommandations (baseline déterministe, Phase 3) -----------------------------------
+    @app.get("/recommendations")
+    def recommendations(k: int = 20, strategy: str = "popularity", exclude_recent_h: float = 24,
+                        user: User = Depends(person)):
+        """Calculées seulement à partir de TON historique ; rien n'est envoyé à un tiers."""
+        if strategy not in reco.STRATEGIES:
+            raise HTTPException(400, f"stratégie inconnue ({', '.join(reco.STRATEGIES)})")
+        with lock:
+            recs = reco.for_user(conn, user.id, max(1, min(k, 100)), strategy, max(0.0, min(exclude_recent_h, 720)))
+        return [r.__dict__ for r in recs]
+
+    @app.get("/recommendations/evaluation")
+    def recommendations_evaluation(k: int = 10, user: User = Depends(person)):
+        with lock:
+            return reco.evaluate(conn, user.id, max(1, min(k, 100)))
 
     return app

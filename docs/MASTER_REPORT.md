@@ -118,3 +118,16 @@ Confidentialité : l'historique reste dans la base locale de Rose Core ; rien n'
 ## Validations humaines nécessaires
 - Autoriser `musicbrainz.org` dans le réseau de l'environnement pour un test réel (facultatif).
 - Pour activer l'historique depuis l'iPhone : `ROSE_SCROBBLE=true`, profil `core`, puis coller le jeton de `POST /me/listen-token` dans Navidrome (Paramètres personnels → ListenBrainz). Amperfy envoie déjà les scrobbles à Navidrome.
+
+# Phase 3 — intelligence musicale, incrément 1 (2026-12-16) · Statut : **PARTIAL**
+
+Feu vert donné par l'utilisateur le 2026-12-16 (« t'as mon feu vert »). Premier incrément : recommandations de référence **sans IA**, mesurées avant toute approche plus lourde.
+
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Recommandations déterministes (popularité avec décroissance, co-écoute par session, hybride + redécouverte de la bibliothèque), chaque résultat avec sa raison | TESTED | `rose_core/reco.py`, `tests/test_reco.py`, `GET /recommendations` |
+| Évaluation Precision@K / Recall@K / NDCG@K (prédiction de la session suivante) | TESTED sur historique **synthétique** ; à refaire sur ton vrai historique (`GET /recommendations/evaluation`) | `tools/gen_synthetic_history.py`, `BENCHMARK_RESULTS.md` |
+| Analyse audio (BPM, tonalité), recherche en langage naturel (CLAP), assistant local, karaoké, assistant DJ | NOT STARTED | B18–B20 |
+
+Confidentialité : calcul local, à partir de ton seul historique ; aucun mélange entre utilisateurs, rien envoyé à un tiers.
+Tests : 54 pytest OK, couverture 94 %.

@@ -20,7 +20,7 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B14 | Métamodèle détaillé + diagrammes (classes, ER, séquences, déploiement) dans `docs/data/` | P1 | 1 | B01 |
 | B15 | Benchmarks Navidrome sur B11 | P1 | 1 | B10, B11 | **FAIT (1 000 / 10 000)** |
 | B16 | MusicBrainz + Chromaprint + beets (déduplication) | P2 | 2 | B12 | **PARTIEL (MusicBrainz + Chromaprint + doublons faits ; beets pas retenu pour le moment)** |
-| B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique (**disponible**, Phase 2) |
+| B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique | **FAIT (mesuré sur données synthétiques)** |
 | B18 | CLAP : recherche en langage naturel, évaluée vs recherche par tags | P2 | 3 | B17 |
 | B19 | Karaoké : Demucs + WhisperX → `LigneParole` | P2 | 3 | — |
 | B20 | Assistant DJ : BPM/tonalité (librosa) + ordre Camelot | P2 | 3 | B18 |

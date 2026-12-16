@@ -72,3 +72,15 @@ Remarque droits : Navidrome sert `download` à tout utilisateur connecté ; c'es
 | MusicBrainz | Analyse des réponses et limite 1 req/s testées avec des réponses simulées ; **aucun appel réel** (hôte non autorisé) |
 | Navidrome v0.65.0 → Rose Core | 1 scrobble Subsonic (`/rest/scrobble`) → 1 écoute enregistrée, stats correctes (1 exécution) |
 | Podcasts (PR 3) | 50/50 tests OK, couverture 94 % ; anti-SSRF, redirections, XML hostile, isolation testés avec un faux réseau ; aucun flux réel récupéré (pas de DNS direct dans l'environnement cloud) |
+
+## Phase 3 — recommandations de référence (2026-12-16)
+Protocole : `tools/gen_synthetic_history.py --evaluate --seed 1..10` (300 sessions, 6 « goûts », 192 titres, ~2 200 écoutes par graine). Pour chacune des 20 dernières sessions, le modèle ne voit que le passé ; vérité terrain = titres de la session ; K = 10. Moyenne ± écart-type sur 10 graines.
+
+| Stratégie | Precision@10 | Recall@10 | NDCG@10 |
+|---|---|---|---|
+| popularité (décroissance 30 j) | 0,138 ± 0,015 | 0,235 ± 0,031 | 0,212 ± 0,045 |
+| hybride | 0,104 ± 0,028 | 0,172 ± 0,048 | 0,155 ± 0,042 |
+| co-écoute | 0,085 ± 0,023 | 0,140 ± 0,036 | 0,125 ± 0,037 |
+| hasard (référence) | 0,037 ± 0,013 | 0,056 ± 0,019 | 0,045 ± 0,017 |
+
+Lecture : toutes les stratégies battent le hasard (×2 à ×4,7 en NDCG). Sur ces données, la popularité est la meilleure, d'où son choix par défaut. Limite : dans le générateur, chaque session tire un goût indépendamment de la précédente, ce qui désavantage la co-écoute ; **ces chiffres ne disent rien de ton usage réel**. À refaire sur ton historique.
