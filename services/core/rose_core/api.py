@@ -19,6 +19,7 @@ from . import db as dbmod
 from .auth import AuthError, Authenticator, User, create_user
 from .governance import LicenseClaim
 from .importer import ImportRefused, Settings, approve, submit
+from .musicbrainz import MusicBrainzClient
 
 
 class ImportRequest(BaseModel):
@@ -43,13 +44,18 @@ class DuplicateDecision(BaseModel):
     status: str = Field(pattern=r"^(CONFIRMED|DISMISSED)$")
 
 
+class SuggestionDecision(BaseModel):
+    status: str = Field(pattern=r"^(ACCEPTED|REJECTED)$")
+
+
 class LoginRequest(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
 
 
 def create_app(token: str | None = None, db_path: str | None = None,
-               inbox: str | None = None, store: str | None = None) -> FastAPI:
+               inbox: str | None = None, store: str | None = None,
+               musicbrainz: MusicBrainzClient | None = None) -> FastAPI:
     token = token or os.environ.get("ROSE_CORE_TOKEN")
     if not token or len(token) < 24:
         raise RuntimeError("ROSE_CORE_TOKEN manquant ou trop court (24 caractères minimum)")
@@ -57,6 +63,8 @@ def create_app(token: str | None = None, db_path: str | None = None,
                         store=Path(store or os.environ.get("ROSE_STORE", "/store")))
     conn = dbmod.connect(db_path or os.environ.get("ROSE_DB", str(settings.store / "rose-core.db")))
     authn = Authenticator(conn)
+    if musicbrainz is None and os.environ.get("ROSE_MB_ENABLED") == "1":
+        musicbrainz = MusicBrainzClient()
     lock = threading.Lock()  # SQLite : une écriture à la fois
     app = FastAPI(title="Rose Core", version="0.2.0")
 
@@ -185,5 +193,62 @@ def create_app(token: str | None = None, db_path: str | None = None,
                          (user.username, f"duplicate.{req.status.lower()}", f"{a}:{b}"))
             conn.commit()
         return {"file_a": a, "file_b": b, "status": req.status}
+
+    @app.post("/audio/{audio_id}/enrich")
+    def enrich(audio_id: int, user: User = Depends(person)):
+        if musicbrainz is None:
+            raise HTTPException(409, "MusicBrainz désactivé (ROSE_MB_ENABLED=1 pour l'activer : titres et artistes sont alors envoyés à musicbrainz.org)")
+        where, args = scope(user)
+        row = conn.execute(f"SELECT title, artist, duration_s FROM audio_file WHERE id=? AND {where}", (audio_id, *args)).fetchone()
+        if row is None:
+            raise HTTPException(404, "introuvable")
+        try:
+            found = musicbrainz.search_recordings(row[0] or "", row[1], row[2])
+        except Exception as e:  # réseau, quota, réponse invalide
+            raise HTTPException(502, f"MusicBrainz indisponible : {type(e).__name__}") from e
+        kept = [f for f in found if f.score >= 0.3]
+        with lock:
+            for f in kept:
+                conn.execute(
+                    "INSERT OR IGNORE INTO metadata_suggestion(audio_file_id, recording_mbid, artist_mbid, release_mbid,"
+                    " title, artist, album, isrc, duration_s, score) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (audio_id, f.recording_mbid, f.artist_mbid, f.release_mbid, f.title, f.artist, f.album, f.isrc,
+                     f.duration_s, f.score))
+            conn.commit()
+        return suggestions(status="OPEN", audio_id=audio_id, user=user)
+
+    @app.get("/suggestions")
+    def suggestions(status: str = "OPEN", audio_id: int | None = None, user: User = Depends(person)):
+        where, args = scope(user, "a.owner_id")
+        extra, extra_args = ("AND s.audio_file_id=?", (audio_id,)) if audio_id is not None else ("", ())
+        rows = conn.execute(
+            "SELECT s.id, s.audio_file_id, a.title, a.artist, s.title, s.artist, s.album, s.recording_mbid, s.isrc, s.score"
+            " FROM metadata_suggestion s JOIN audio_file a ON a.id=s.audio_file_id"
+            f" WHERE s.status=? AND {where} {extra} ORDER BY s.audio_file_id, s.score DESC LIMIT 200",
+            (status, *args, *extra_args)).fetchall()
+        return [{"id": r[0], "audio_file_id": r[1], "current": {"title": r[2], "artist": r[3]},
+                 "proposed": {"title": r[4], "artist": r[5], "album": r[6], "recording_mbid": r[7], "isrc": r[8]},
+                 "score": r[9]} for r in rows]
+
+    @app.post("/suggestions/{suggestion_id}")
+    def decide_suggestion(suggestion_id: int, req: SuggestionDecision, user: User = Depends(person)):
+        where, args = scope(user, "a.owner_id")
+        with lock:
+            row = conn.execute(
+                "SELECT s.audio_file_id, s.title, s.artist, s.album, s.recording_mbid, s.artist_mbid, s.release_mbid, s.isrc"
+                f" FROM metadata_suggestion s JOIN audio_file a ON a.id=s.audio_file_id WHERE s.id=? AND s.status='OPEN' AND {where}",
+                (suggestion_id, *args)).fetchone()
+            if row is None:
+                raise HTTPException(404, "introuvable")
+            conn.execute("UPDATE metadata_suggestion SET status=? WHERE id=?", (req.status, suggestion_id))
+            if req.status == "ACCEPTED":
+                af = row[0]
+                conn.execute("UPDATE audio_file SET title=?, artist=?, album=COALESCE(?, album), recording_mbid=?,"
+                             " artist_mbid=?, release_mbid=?, isrc=? WHERE id=?", (*row[1:], af))
+                conn.execute("UPDATE metadata_suggestion SET status='REJECTED' WHERE audio_file_id=? AND status='OPEN'", (af,))
+            conn.execute("INSERT INTO audit_log(actor, action, target) VALUES (?,?,?)",
+                         (user.username, f"suggestion.{req.status.lower()}", f"suggestion:{suggestion_id}"))
+            conn.commit()
+        return {"id": suggestion_id, "status": req.status}
 
     return app

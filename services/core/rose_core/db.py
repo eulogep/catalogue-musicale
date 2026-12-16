@@ -42,6 +42,26 @@ MIGRATIONS = {
       CHECK (file_a < file_b)
     );
     """,
+    # v4 : identifiants externes et propositions MusicBrainz (Phase 2)
+    4: """
+    ALTER TABLE audio_file ADD COLUMN recording_mbid TEXT;
+    ALTER TABLE audio_file ADD COLUMN artist_mbid TEXT;
+    ALTER TABLE audio_file ADD COLUMN release_mbid TEXT;
+    ALTER TABLE audio_file ADD COLUMN isrc TEXT;
+    CREATE INDEX IF NOT EXISTS ix_audio_file_recording ON audio_file(recording_mbid);
+    CREATE TABLE IF NOT EXISTS metadata_suggestion (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      audio_file_id  INTEGER NOT NULL REFERENCES audio_file(id) ON DELETE CASCADE,
+      provider       TEXT NOT NULL DEFAULT 'musicbrainz',
+      recording_mbid TEXT NOT NULL,
+      artist_mbid    TEXT, release_mbid TEXT,
+      title TEXT, artist TEXT, album TEXT, isrc TEXT, duration_s REAL,
+      score          REAL NOT NULL,
+      status         TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','ACCEPTED','REJECTED')),
+      created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE (audio_file_id, recording_mbid)
+    );
+    """,
 }
 
 
