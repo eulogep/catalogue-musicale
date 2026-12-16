@@ -12,3 +12,5 @@
 | 2026-12-16 | D-008 | Rose Core sans ORM (sqlite3 standard) et sans mutagen : ffprobe pour valider et lire les tags (moins de dépendances, pas de GPL importé) | IMPLEMENTED |
 | 2026-12-16 | D-009 | Navidrome ne voit que `library/` (fichiers validés par Rose Core), jamais la boîte de dépôt ni la quarantaine | IMPLEMENTED, TESTED |
 | 2026-12-16 | D-010 | Comptes Rose Core : scrypt (bibliothèque standard), jetons de session opaques hachés en base, rôles admin/member, isolation par propriétaire ; pas de JWT (révocation simple) | IMPLEMENTED, TESTED |
+| 2026-12-16 | D-011 | `test.mp3` / `test2.wav` conservés dans le dépôt (refus du propriétaire de les retirer ; risque R1 accepté par lui) | VERIFIED (décision humaine) |
+| 2026-12-16 | D-012 | Alerte GitGuardian sur `tests/test_auth.py` (commit 96d609b) = faux positif : chaîne de test, jamais utilisée comme vrai mot de passe. Tests corrigés pour générer leurs valeurs ; historique non réécrit | IMPLEMENTED |
