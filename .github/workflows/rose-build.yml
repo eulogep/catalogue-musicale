@@ -1,0 +1,36 @@
+name: rose-build
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libgtk-4-dev libsqlite3-dev libmpg123-dev libsndfile1-dev xvfb mpg123
+      - name: Build (CMake)
+        run: |
+          cmake -S . -B build
+          cmake --build build -j"$(nproc)"
+      - name: Tests (CTest)
+        env:
+          ROSE_TEST_MPG123: "1"
+          ROSE_MPG123_OUTPUT: dummy
+        run: ctest --test-dir build --output-on-failure --timeout 60
+      - name: Smoke test (starts without crash for 10 s)
+        run: |
+          cd "$RUNNER_TEMP"
+          set +e
+          ROSE_MPG123_OUTPUT=dummy timeout 10 xvfb-run -a "$GITHUB_WORKSPACE/build/music_catalog" > run.log 2>&1
+          rc=$?
+          set -e
+          cat run.log
+          if [ "$rc" -ne 124 ]; then echo "app exited early (rc=$rc)"; exit 1; fi
+          if grep -q CRITICAL run.log; then echo "GTK CRITICAL messages"; exit 1; fi

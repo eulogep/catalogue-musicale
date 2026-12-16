@@ -7,6 +7,7 @@ static GtkWidget *progress_scale = NULL;
 static GtkWidget *lbl_current_time = NULL;
 static GtkWidget *lbl_total_time = NULL;
 static GtkWidget *lbl_now_playing = NULL;
+static GtkWidget *img_cover = NULL;
 static GtkWidget *volume_scale = NULL;
 static guint update_timer_id = 0;
 static bool seeking = false;

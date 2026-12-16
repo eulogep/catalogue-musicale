@@ -211,9 +211,6 @@ pour éviter le warning unused)
 }
 */
 
-gtk_window_destroy(win);
-}
-
 // --- HELPERS FILTER ---
 #include "database/dao_genre.h"
 
@@ -303,9 +300,7 @@ static void on_action_import_music(GtkWidget *btn, gpointer user_data) {
   ui_show_import_dialog(parent, on_import_success, NULL);
 }
 
-// Globals for buttons
-static GtkWidget *btn_playlists_global = NULL;
-static GtkWidget *btn_albums_global = NULL;
+// Globals for buttons (btn_playlists_global / btn_albums_global declared above)
 static GtkWidget *btn_top_global = NULL;
 static GtkWidget *btn_recent_global = NULL;
 
@@ -515,8 +510,6 @@ GtkWidget *page_get_current_library() {
   gtk_box_append(GTK_BOX(pop_box), btn_i);
 
   gtk_popover_set_child(GTK_POPOVER(popover), pop_box);
-  gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn_add), popover);
-
   gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn_add), popover);
 
   // Connexion des signaux (on passe le popover pour le fermer)

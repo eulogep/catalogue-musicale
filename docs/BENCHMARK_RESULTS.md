@@ -1,0 +1,52 @@
+# BENCHMARK_RESULTS
+
+Aucun benchmark de performance n'a encore été exécuté. **Aucun chiffre n'est inventé.**
+
+## Mesures réellement effectuées (2026-12-16)
+| Mesure | Matériel | Version | Méthode | Résultat | Limites |
+|---|---|---|---|---|---|
+| Build Rose (avant correctifs) | Conteneur Ubuntu 24.04 x86_64, 4 vCPU, 15 Gio | commit 3602d72, GTK 4.14.5 | commande gcc du README + CMake | **Échec** (6 erreurs) | — |
+| Build Rose (après correctifs) | idem | branche claude/project-thread-cd6yca | CMake + gcc | **Succès**, 26 avertissements (gcc -Wall) | Pas de macOS testé |
+| Démarrage Rose | idem, Xvfb | idem | `xvfb-run` 10 s, 1 itération | Démarre, 0 CRITICAL, pas de crash | UI non exercée |
+| Extraction métadonnées | idem | idem | `tests/test_metadata` sur 3 fichiers | 3/3 lus, durées 5 s / 134 s / 38 s | 3 fichiers seulement |
+
+## Protocole prévu (Phase 1–3)
+Jeux de données : audio **synthétique** (générée par FFmpeg : sinusoïdes, bruit, tags aléatoires) aux tailles 100 / 1 000 / 10 000 titres.
+Mesures : temps d'indexation, latence de recherche p50/p95, CPU/RAM, temps avant premier octet audio, transcodage, déduplication.
+Chaque résultat consigne matériel, configuration, version, dataset, méthode, itérations, résultats, limites.
+
+## Phase 1 — Navidrome sur bibliothèques synthétiques (2026-12-16)
+
+Matériel : conteneur cloud Ubuntu 24.04 x86_64, 4 vCPU, 15 Gio RAM, disque réseau. Navidrome **v0.65.0** (`deluan/navidrome@sha256:9e53a54a…`, via miroir mirror.gcr.io),
+limites 2 CPU / 512 Mio. Datasets : `tools/gen_synthetic_library.py --seed 42` (FLAC/MP3/Ogg/Opus/M4A, 2–6 s, 22,05 kHz mono, 2 % de doublons de signal, 2 fichiers tronqués) — génération bit à bit reproductible (vérifié : SHA-256 identiques sur 2 exécutions à 100 titres).
+Méthode : `tools/bench_navidrome.py` (graine 7), 1 itération par taille, 200 requêtes `search3`, 30 streams.
+
+| Mesure | 1 000 titres (19 Mio) | 10 000 titres (428 Mio) |
+|---|---|---|
+| Génération du dataset | — | 167 s (4 processus FFmpeg) |
+| Scan complet (log Navidrome) | 1,93 s | 17,17 s |
+| Titres indexés | 1 000 (2 corrompus ignorés) | **10 002** (les 2 fichiers tronqués ont été indexés) |
+| `search3` p50 / p95 / max | 7,6 / 9,1 / 13,9 ms | 24,2 / 54,2 / 64,2 ms |
+| Premier octet, stream brut p50 / p95 | 2,2 / 2,6 ms | 2,8 / 3,7 ms |
+| Premier octet, transcodage MP3 128k p50 / p95 | 37,2 / 52,8 ms | 42,6 / 59,9 ms |
+| Requête Range `bytes=100-199` | 206, 100 octets | 206, 100 octets |
+| Mémoire du conteneur **après** le bench | 67,7 Mio | 53,8 Mio |
+
+Lecture : l'objectif proposé « recherche p95 < 500 ms sur 10 000 titres » est respecté **dans ces conditions** (requêtes locales, fichiers courts, 1 itération).
+Limites : pas de pic mémoire mesuré pendant le scan, pas de concurrence, réseau loopback (pas de mesure iPhone/Wi-Fi), titres très courts (le transcodage de morceaux réels coûtera plus), une seule machine x86. À refaire sur le Mac (arm64) et sur la cible d'hébergement.
+
+## Phase 1 — Rose Core
+| Mesure | Résultat |
+|---|---|
+| Tests pytest | 16/16 OK, couverture 93 % (`coverage`, seuil CI 80 %) |
+| pip-audit | Aucune vulnérabilité connue |
+| Bout en bout (uvicorn local + Navidrome) | 20 fichiers soumis : 10 avec licence CC0 → PUBLISHED, 10 sans licence → QUARANTINE ; Navidrome monté sur `library/` indexe **exactement les 10 titres publiés** |
+| Image Docker | **Non construite localement** (dépôts apt Debian hors liste réseau de la session) ; construite par la CI GitHub |
+
+## Phase 1 — Rose desktop
+| Mesure | Résultat |
+|---|---|
+| CTest (lecteur, métadonnées, scan) | 3/3 OK |
+| Lecteur avec mpg123 réel (sortie `dummy`) | démarre, FIFO ouverte, chemin piégé `…\nquit` refusé, arrêt propre ; un autre processus mpg123 de l'utilisateur **n'est plus tué** |
+| cppcheck (warning, portability, performance) | 0 constat |
+| Gitleaks (historique complet) | 0 fuite |

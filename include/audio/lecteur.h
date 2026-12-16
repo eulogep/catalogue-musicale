@@ -31,4 +31,9 @@ void lecteur_update_position(); // Increment position (called by UI timer)
 void lecteur_set_eq(int band_idx, double value);
 void lecteur_cleanup(); // Nettoyage FIFO
 
+// Vrai si le chemin peut être transmis à mpg123 sans risque d'injection
+bool lecteur_chemin_valide(const char *chemin);
+// Vrai si le processus mpg123 de Rose tourne et que la FIFO est ouverte
+bool lecteur_actif(void);
+
 #endif

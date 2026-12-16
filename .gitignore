@@ -5,3 +5,11 @@ bin/
 .vscode/
 compile_commands.json
 .DS_Store
+# Artefacts et config IDE (retirés du suivi, conservés dans l'historique)
+test_app
+.idea/
+build/
+.rose/
+services/core/*.egg-info/
+__pycache__/
+.coverage
