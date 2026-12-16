@@ -19,3 +19,9 @@ ou liste déroulante dans Paramètres. Le choix est mémorisé dans `~/.config/r
 
 ## Captures actuelles
 `rose-nuit-accueil.png`, `rose-nuit-bibliotheque.png`, `themes-a-b-c.png` (données de démonstration).
+
+## Logo « Rose sonore »
+Une forme d'onde radiale qui dessine une rose à cinq pétales, avec un bouton Play au cœur.
+- Icône d'appli : `src/gui/icons/hicolor/scalable/apps/rose.svg` (nom d'icône `rose`, embarquée en GResource)
+- Marque de la barre latérale : `src/gui/logo-mark.svg`
+- Généré par `docs/assets/logo_gen.py` (SVG pur, aucun actif tiers). Les pistes écartées sont dans le dossier de projet.

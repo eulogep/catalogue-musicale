@@ -278,6 +278,11 @@ static void load_css(void) {
     gtk_css_provider_load_from_resource(provider, "/org/rose/music/style.css");
   else
     gtk_css_provider_load_from_path(provider, "src/gui/style.css");
+  // Icône de l'appli (fenêtre, barre des tâches) : thème d'icônes embarqué
+  gtk_icon_theme_add_resource_path(gtk_icon_theme_get_for_display(gdk_display_get_default()),
+                                   "/org/rose/music/icons");
+  gtk_window_set_default_icon_name("rose");
+
   gtk_style_context_add_provider_for_display(
       gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -331,8 +336,18 @@ static GtkWidget *build_sidebar(GtkWidget *stack) {
 
   GtkWidget *brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
   gtk_widget_set_margin_start(brand, 8);
-  GtkWidget *dot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class(dot, "brand-dot");
+  // Logo « Rose sonore » (embarqué) ; pastille de couleur si indisponible
+  GtkWidget *dot;
+  if (g_resources_get_info("/org/rose/music/logo-mark.svg", G_RESOURCE_LOOKUP_FLAGS_NONE,
+                           NULL, NULL, NULL)) {
+    dot = gtk_picture_new_for_resource("/org/rose/music/logo-mark.svg");
+    gtk_picture_set_content_fit(GTK_PICTURE(dot), GTK_CONTENT_FIT_CONTAIN);
+    gtk_widget_set_size_request(dot, 34, 34);
+    gtk_widget_add_css_class(dot, "brand-logo");
+  } else {
+    dot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_add_css_class(dot, "brand-dot");
+  }
   gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
   GtkWidget *name = gtk_label_new("Rose");
   gtk_widget_add_css_class(name, "brand");
