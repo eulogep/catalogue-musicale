@@ -9,3 +9,7 @@ compile_commands.json
 test_app
 .idea/
 build/
+.rose/
+services/core/*.egg-info/
+__pycache__/
+.coverage

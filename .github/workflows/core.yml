@@ -1,0 +1,34 @@
+name: rose-core
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["services/core/**", ".github/workflows/core.yml"]
+  pull_request:
+    paths: ["services/core/**", ".github/workflows/core.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pip install -e ".[test]" coverage==7.18.0 pip-audit==2.10.1
+      - name: Tests + couverture (seuil 80 %)
+        run: |
+          coverage run --source=rose_core -m pytest -q
+          coverage report --fail-under=80
+      - name: Vulnérabilités des dépendances (PyPI advisory DB)
+        run: pip-audit --skip-editable
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build de l'image (non publiée)
+        run: docker build -t rose-core:ci services/core
