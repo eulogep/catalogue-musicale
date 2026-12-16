@@ -16,6 +16,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import fingerprint as fpmod
 from .governance import Decision, LicenseClaim, SourceInfo, decide
 
 ALLOWED_FORMATS = {"mp3": "mp3", "flac": "flac", "ogg": "ogg", "wav": "wav", "mov,mp4,m4a,3gp,3g2,mj2": "m4a"}
@@ -89,10 +90,10 @@ def audit(db: sqlite3.Connection, actor: str, action: str, target: str, detail: 
 
 
 def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, source_id: str,
-           claim: LicenseClaim, actor: str) -> dict:
+           claim: LicenseClaim, actor: str, owner_id: int | None = None) -> dict:
     """Soumet un fichier. Idempotent : un même contenu (SHA-256) n'est stocké qu'une fois."""
-    job_id = db.execute("INSERT INTO import_job(submitted_path, status) VALUES (?, 'PENDING')",
-                        (submitted_path,)).lastrowid
+    job_id = db.execute("INSERT INTO import_job(submitted_path, status, owner_id) VALUES (?, 'PENDING', ?)",
+                        (submitted_path, owner_id)).lastrowid
 
     def finish(status: str, reason: str, **cols) -> dict:
         sets = ", ".join(f"{k}=?" for k in cols)
@@ -120,9 +121,12 @@ def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, sour
         return finish("REJECTED", str(e))
 
     digest = sha256_of(path)
-    existing = db.execute("SELECT id, location FROM audio_file WHERE sha256=?", (digest,)).fetchone()
+    existing = db.execute("SELECT id, location, owner_id FROM audio_file WHERE sha256=?", (digest,)).fetchone()
     if existing:
-        return finish("DUPLICATE", f"contenu déjà présent ({existing[1]})", sha256=digest, audio_file_id=existing[0])
+        if existing[2] == owner_id:
+            return finish("DUPLICATE", f"contenu déjà présent ({existing[1]})", sha256=digest, audio_file_id=existing[0])
+        # Ne rien révéler de la bibliothèque d'un autre utilisateur (ni identifiant ni emplacement)
+        return finish("DUPLICATE", "contenu déjà présent sur le serveur")
 
     lic_id = db.execute(
         "INSERT INTO content_license(source_id, license_code, authorization_ref, declared_by, can_stream)"
@@ -136,11 +140,37 @@ def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, sour
     shutil.copyfile(path, dest)  # l'original reste intact dans la boîte de dépôt
     t = info["tags"]
     af_id = db.execute(
-        "INSERT INTO audio_file(sha256, stored_path, location, format, duration_s, size_bytes, title, artist, album, license_id)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO audio_file(sha256, stored_path, location, format, duration_s, size_bytes, title, artist, album,"
+        " license_id, owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (digest, str(rel), location, info["format"], info["duration"], size,
-         t.get("title"), t.get("artist"), t.get("album"), lic_id)).lastrowid
-    return finish(decision.value, reason, sha256=digest, audio_file_id=af_id, license_id=lic_id)
+         t.get("title"), t.get("artist"), t.get("album"), lic_id, owner_id)).lastrowid
+    dups = record_fingerprint(db, dest, af_id, owner_id)
+    result = finish(decision.value, reason, sha256=digest, audio_file_id=af_id, license_id=lic_id)
+    result["possible_duplicates"] = dups
+    return result
+
+
+def record_fingerprint(db: sqlite3.Connection, path: Path, af_id: int, owner_id: int | None) -> list[dict]:
+    """Calcule l'empreinte et signale (sans bloquer) les enregistrements probablement identiques du même propriétaire."""
+    try:
+        fp, duration = fpmod.compute(path)
+    except fpmod.FingerprintError:
+        return []  # signal sans empreinte exploitable (silence, sinusoïde pure…) : pas de comparaison
+    db.execute("INSERT OR REPLACE INTO audio_fingerprint(audio_file_id, fingerprint, duration_s) VALUES (?,?,?)",
+               (af_id, fpmod.pack(fp), duration))
+    candidates = db.execute(
+        "SELECT f.audio_file_id, f.fingerprint FROM audio_fingerprint f JOIN audio_file a ON a.id=f.audio_file_id"
+        " WHERE f.audio_file_id != ? AND a.owner_id IS ? AND ABS(f.duration_s - ?) <= 10",
+        (af_id, owner_id, duration)).fetchall()
+    found = []
+    for other_id, blob in candidates:
+        score = fpmod.similarity(fp, fpmod.unpack(blob))
+        if score >= fpmod.DEFAULT_THRESHOLD:
+            a, b = sorted((af_id, other_id))
+            db.execute("INSERT OR IGNORE INTO duplicate_candidate(file_a, file_b, score) VALUES (?,?,?)", (a, b, round(score, 4)))
+            found.append({"audio_file_id": other_id, "score": round(score, 3)})
+    db.commit()
+    return found
 
 
 def approve(db: sqlite3.Connection, settings: Settings, job_id: int, actor: str, authorization_ref: str) -> dict:

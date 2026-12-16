@@ -1,7 +1,9 @@
-"""API HTTP de Rose Core (MVP).
+"""API HTTP de Rose Core.
 
-Authentification MVP : jeton de service unique (en-tête Authorization: Bearer …) fourni par
-la variable ROSE_CORE_TOKEN. Les comptes utilisateurs et rôles arrivent dans un incrément suivant.
+Authentification :
+- jeton de service (ROSE_CORE_TOKEN) : uniquement pour l'administration des comptes (création du premier admin) ;
+- comptes utilisateurs (rôles admin / member) : connexion par mot de passe, jeton de session opaque de 24 h.
+Isolation : un membre ne voit que ses propres imports et sa bibliothèque ; un objet d'autrui répond 404.
 """
 from __future__ import annotations
 
@@ -10,12 +12,16 @@ import secrets
 import threading
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import db as dbmod
+from .auth import AuthError, Authenticator, User, create_user
 from .governance import LicenseClaim
 from .importer import ImportRefused, Settings, approve, submit
+from .musicbrainz import MusicBrainzClient
+from . import history as hist
 
 
 class ImportRequest(BaseModel):
@@ -30,56 +36,286 @@ class ApproveRequest(BaseModel):
     authorization_ref: str = Field(min_length=3, max_length=512)
 
 
+class UserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
+    password: str = Field(min_length=12, max_length=256)
+    role: str = Field(default="member", pattern=r"^(admin|member)$")
+
+
+class DuplicateDecision(BaseModel):
+    status: str = Field(pattern=r"^(CONFIRMED|DISMISSED)$")
+
+
+class SuggestionDecision(BaseModel):
+    status: str = Field(pattern=r"^(ACCEPTED|REJECTED)$")
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+
 def create_app(token: str | None = None, db_path: str | None = None,
-               inbox: str | None = None, store: str | None = None) -> FastAPI:
+               inbox: str | None = None, store: str | None = None,
+               musicbrainz: MusicBrainzClient | None = None) -> FastAPI:
     token = token or os.environ.get("ROSE_CORE_TOKEN")
     if not token or len(token) < 24:
         raise RuntimeError("ROSE_CORE_TOKEN manquant ou trop court (24 caractères minimum)")
     settings = Settings(inbox=Path(inbox or os.environ.get("ROSE_INBOX", "/inbox")),
                         store=Path(store or os.environ.get("ROSE_STORE", "/store")))
     conn = dbmod.connect(db_path or os.environ.get("ROSE_DB", str(settings.store / "rose-core.db")))
+    authn = Authenticator(conn)
+    if musicbrainz is None and os.environ.get("ROSE_MB_ENABLED") == "1":
+        musicbrainz = MusicBrainzClient()
     lock = threading.Lock()  # SQLite : une écriture à la fois
-    app = FastAPI(title="Rose Core", version="0.1.0")
+    app = FastAPI(title="Rose Core", version="0.2.0")
 
-    def auth(authorization: str = Header(default="")) -> str:
+    def bearer(authorization: str = Header(default="")) -> str:
         scheme, _, value = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not secrets.compare_digest(value, token):
-            raise HTTPException(status_code=401, detail="non authentifié")
-        return "service"
+        if scheme.lower() != "bearer" or not value:
+            raise HTTPException(401, "non authentifié")
+        return value
+
+    def principal(value: str = Depends(bearer)) -> User:
+        if secrets.compare_digest(value, token):
+            return User(None, "service", "service")
+        with lock:
+            user = authn.resolve(value)
+        if user is None:
+            raise HTTPException(401, "non authentifié")
+        return user
+
+    def person(user: User = Depends(principal)) -> User:
+        if user.role == "service":
+            raise HTTPException(403, "le jeton de service ne sert qu'à l'administration des comptes")
+        return user
+
+    def admin(user: User = Depends(person)) -> User:
+        if user.role != "admin":
+            raise HTTPException(403, "réservé aux administrateurs")
+        return user
+
+    def scope(user: User, column: str = "owner_id"):
+        """Clause SQL d'isolation : un admin voit tout, un membre ne voit que ses objets."""
+        return ("1=1", ()) if user.role == "admin" else (f"{column} = ?", (user.id,))
 
     @app.get("/health")
     def health():
         return {"status": "ok"}
 
-    @app.post("/imports", status_code=201)
-    def create_import(req: ImportRequest, actor: str = Depends(auth)):
-        claim = LicenseClaim(req.license_code, req.can_stream, actor, req.authorization_ref)
+    @app.post("/users", status_code=201)
+    def add_user(req: UserCreate, user: User = Depends(principal)):
+        if user.role not in ("service", "admin"):
+            raise HTTPException(403, "réservé aux administrateurs")
         with lock:
-            return submit(conn, settings, req.path, req.source, claim, actor)
+            try:
+                uid = create_user(conn, req.username, req.password, req.role)
+            except AuthError as e:
+                raise HTTPException(409, str(e)) from e
+            conn.execute("INSERT INTO audit_log(actor, action, target) VALUES (?,?,?)",
+                         (user.username, "user.create", f"user:{uid}:{req.role}"))
+            conn.commit()
+        return {"id": uid, "username": req.username, "role": req.role}
+
+    @app.post("/auth/login")
+    def login(req: LoginRequest):
+        with lock:
+            try:
+                session, expires = authn.login(req.username, req.password)
+            except AuthError as e:
+                raise HTTPException(401, str(e)) from e
+        return {"token": session, "expires_at": expires}
+
+    @app.post("/auth/logout", status_code=204)
+    def logout(value: str = Depends(bearer), _: User = Depends(person)):
+        with lock:
+            authn.logout(value)
+
+    @app.get("/me")
+    def me(user: User = Depends(person)):
+        return {"id": user.id, "username": user.username, "role": user.role}
+
+    @app.post("/imports", status_code=201)
+    def create_import(req: ImportRequest, user: User = Depends(person)):
+        claim = LicenseClaim(req.license_code, req.can_stream, user.username, req.authorization_ref)
+        with lock:
+            return submit(conn, settings, req.path, req.source, claim, user.username, owner_id=user.id)
 
     @app.get("/imports/{job_id}")
-    def get_import(job_id: int, actor: str = Depends(auth)):
-        row = conn.execute("SELECT id, status, reason, sha256, created_at FROM import_job WHERE id=?", (job_id,)).fetchone()
+    def get_import(job_id: int, user: User = Depends(person)):
+        where, args = scope(user)
+        row = conn.execute(f"SELECT id, status, reason, sha256, created_at FROM import_job WHERE id=? AND {where}",
+                           (job_id, *args)).fetchone()
         if row is None:
             raise HTTPException(404, "introuvable")
         return dict(zip(["job_id", "status", "reason", "sha256", "created_at"], row))
 
     @app.post("/imports/{job_id}/approve")
-    def approve_import(job_id: int, req: ApproveRequest, actor: str = Depends(auth)):
+    def approve_import(job_id: int, req: ApproveRequest, user: User = Depends(admin)):
         with lock:
             try:
-                return approve(conn, settings, job_id, actor, req.authorization_ref)
+                return approve(conn, settings, job_id, user.username, req.authorization_ref)
             except ImportRefused as e:
                 raise HTTPException(409, str(e)) from e
 
     @app.get("/library")
-    def library(limit: int = 50, offset: int = 0, actor: str = Depends(auth)):
+    def library(limit: int = 50, offset: int = 0, user: User = Depends(person)):
         limit = max(1, min(limit, 200))
+        where, args = scope(user, "a.owner_id")
         rows = conn.execute(
             "SELECT a.id, a.title, a.artist, a.album, a.format, a.duration_s, l.license_code, l.source_id"
-            " FROM audio_file a JOIN content_license l ON l.id=a.license_id WHERE a.location='library'"
-            " ORDER BY a.id LIMIT ? OFFSET ?", (limit, max(0, offset))).fetchall()
+            " FROM audio_file a JOIN content_license l ON l.id=a.license_id"
+            f" WHERE a.location='library' AND {where} ORDER BY a.id LIMIT ? OFFSET ?",
+            (*args, limit, max(0, offset))).fetchall()
         keys = ["id", "title", "artist", "album", "format", "duration_s", "license", "source"]
         return [dict(zip(keys, r)) for r in rows]
+
+    @app.get("/duplicates")
+    def duplicates(status: str = "OPEN", user: User = Depends(person)):
+        where, args = scope(user, "a.owner_id")
+        rows = conn.execute(
+            "SELECT d.file_a, d.file_b, d.score, d.status, a.title, a.artist, a.format, b.title, b.artist, b.format"
+            " FROM duplicate_candidate d JOIN audio_file a ON a.id=d.file_a JOIN audio_file b ON b.id=d.file_b"
+            f" WHERE d.status=? AND {where} ORDER BY d.score DESC LIMIT 200", (status, *args)).fetchall()
+        return [{"file_a": {"id": r[0], "title": r[4], "artist": r[5], "format": r[6]},
+                 "file_b": {"id": r[1], "title": r[7], "artist": r[8], "format": r[9]},
+                 "score": r[2], "status": r[3]} for r in rows]
+
+    @app.post("/duplicates/{file_a}/{file_b}")
+    def decide_duplicate(file_a: int, file_b: int, req: DuplicateDecision, user: User = Depends(person)):
+        a, b = sorted((file_a, file_b))
+        where, args = scope(user, "x.owner_id")
+        with lock:
+            ok = conn.execute(f"SELECT 1 FROM duplicate_candidate d JOIN audio_file x ON x.id=d.file_a"
+                              f" WHERE d.file_a=? AND d.file_b=? AND {where}", (a, b, *args)).fetchone()
+            if ok is None:
+                raise HTTPException(404, "introuvable")
+            conn.execute("UPDATE duplicate_candidate SET status=? WHERE file_a=? AND file_b=?", (req.status, a, b))
+            conn.execute("INSERT INTO audit_log(actor, action, target) VALUES (?,?,?)",
+                         (user.username, f"duplicate.{req.status.lower()}", f"{a}:{b}"))
+            conn.commit()
+        return {"file_a": a, "file_b": b, "status": req.status}
+
+    @app.post("/audio/{audio_id}/enrich")
+    def enrich(audio_id: int, user: User = Depends(person)):
+        if musicbrainz is None:
+            raise HTTPException(409, "MusicBrainz désactivé (ROSE_MB_ENABLED=1 pour l'activer : titres et artistes sont alors envoyés à musicbrainz.org)")
+        where, args = scope(user)
+        row = conn.execute(f"SELECT title, artist, duration_s FROM audio_file WHERE id=? AND {where}", (audio_id, *args)).fetchone()
+        if row is None:
+            raise HTTPException(404, "introuvable")
+        try:
+            found = musicbrainz.search_recordings(row[0] or "", row[1], row[2])
+        except Exception as e:  # réseau, quota, réponse invalide
+            raise HTTPException(502, f"MusicBrainz indisponible : {type(e).__name__}") from e
+        kept = [f for f in found if f.score >= 0.3]
+        with lock:
+            for f in kept:
+                conn.execute(
+                    "INSERT OR IGNORE INTO metadata_suggestion(audio_file_id, recording_mbid, artist_mbid, release_mbid,"
+                    " title, artist, album, isrc, duration_s, score) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (audio_id, f.recording_mbid, f.artist_mbid, f.release_mbid, f.title, f.artist, f.album, f.isrc,
+                     f.duration_s, f.score))
+            conn.commit()
+        return suggestions(status="OPEN", audio_id=audio_id, user=user)
+
+    @app.get("/suggestions")
+    def suggestions(status: str = "OPEN", audio_id: int | None = None, user: User = Depends(person)):
+        where, args = scope(user, "a.owner_id")
+        extra, extra_args = ("AND s.audio_file_id=?", (audio_id,)) if audio_id is not None else ("", ())
+        rows = conn.execute(
+            "SELECT s.id, s.audio_file_id, a.title, a.artist, s.title, s.artist, s.album, s.recording_mbid, s.isrc, s.score"
+            " FROM metadata_suggestion s JOIN audio_file a ON a.id=s.audio_file_id"
+            f" WHERE s.status=? AND {where} {extra} ORDER BY s.audio_file_id, s.score DESC LIMIT 200",
+            (status, *args, *extra_args)).fetchall()
+        return [{"id": r[0], "audio_file_id": r[1], "current": {"title": r[2], "artist": r[3]},
+                 "proposed": {"title": r[4], "artist": r[5], "album": r[6], "recording_mbid": r[7], "isrc": r[8]},
+                 "score": r[9]} for r in rows]
+
+    @app.post("/suggestions/{suggestion_id}")
+    def decide_suggestion(suggestion_id: int, req: SuggestionDecision, user: User = Depends(person)):
+        where, args = scope(user, "a.owner_id")
+        with lock:
+            row = conn.execute(
+                "SELECT s.audio_file_id, s.title, s.artist, s.album, s.recording_mbid, s.artist_mbid, s.release_mbid, s.isrc"
+                f" FROM metadata_suggestion s JOIN audio_file a ON a.id=s.audio_file_id WHERE s.id=? AND s.status='OPEN' AND {where}",
+                (suggestion_id, *args)).fetchone()
+            if row is None:
+                raise HTTPException(404, "introuvable")
+            conn.execute("UPDATE metadata_suggestion SET status=? WHERE id=?", (req.status, suggestion_id))
+            if req.status == "ACCEPTED":
+                af = row[0]
+                conn.execute("UPDATE audio_file SET title=?, artist=?, album=COALESCE(?, album), recording_mbid=?,"
+                             " artist_mbid=?, release_mbid=?, isrc=? WHERE id=?", (*row[1:], af))
+                conn.execute("UPDATE metadata_suggestion SET status='REJECTED' WHERE audio_file_id=? AND status='OPEN'", (af,))
+            conn.execute("INSERT INTO audit_log(actor, action, target) VALUES (?,?,?)",
+                         (user.username, f"suggestion.{req.status.lower()}", f"suggestion:{suggestion_id}"))
+            conn.commit()
+        return {"id": suggestion_id, "status": req.status}
+
+    # --- Historique d'écoute -------------------------------------------------------------
+    @app.post("/me/listen-token", status_code=201)
+    def create_listen_token(user: User = Depends(person)):
+        """Jeton longue durée à coller dans Navidrome (Paramètres personnels → ListenBrainz). Affiché une seule fois."""
+        with lock:
+            return {"token": hist.new_listen_token(conn, user.id)}
+
+    def lb_user(authorization: str = Header(default="")):
+        scheme, _, value = authorization.partition(" ")
+        if scheme.lower() != "token" or not value:
+            return None
+        with lock:
+            return hist.resolve_listen_token(conn, value)
+
+    @app.get("/listenbrainz/1/validate-token")
+    def lb_validate(row=Depends(lb_user)):
+        if row is None:
+            return JSONResponse({"code": 200, "message": "Token invalid.", "valid": False}, status_code=200)
+        return {"code": 200, "message": "Token valid.", "valid": True, "user_name": row[1]}
+
+    @app.post("/listenbrainz/1/submit-listens")
+    async def lb_submit(request: Request, row=Depends(lb_user)):
+        if row is None:
+            return JSONResponse({"code": 401, "error": "Invalid authorization token."}, status_code=401)
+        body = await request.body()
+        if len(body) > 1_000_000:
+            return JSONResponse({"code": 413, "error": "Payload too large."}, status_code=413)
+        try:
+            import json as _json
+            payload = _json.loads(body)
+            with lock:
+                hist.ingest(conn, row[0], payload)
+        except (ValueError, hist.ListenError) as e:
+            return JSONResponse({"code": 400, "error": str(e)}, status_code=400)
+        return {"status": "ok"}
+
+    @app.get("/history")
+    def history(limit: int = 50, offset: int = 0, user: User = Depends(person)):
+        rows = conn.execute("SELECT listened_at, artist, title, album, audio_file_id FROM listening_event WHERE user_id=?"
+                            " ORDER BY listened_at DESC LIMIT ? OFFSET ?",
+                            (user.id, max(1, min(limit, 500)), max(0, offset))).fetchall()
+        return [dict(zip(["listened_at", "artist", "title", "album", "audio_file_id"], r)) for r in rows]
+
+    @app.get("/stats")
+    def stats(days: int = 30, user: User = Depends(person)):
+        return hist.stats(conn, user.id, max(1, min(days, 3650)))
+
+    @app.get("/history/export")
+    def export_history(user: User = Depends(person)):
+        """Export complet (portabilité des données)."""
+        rows = conn.execute("SELECT listened_at, artist, title, album, recording_mbid, duration_ms, client"
+                            " FROM listening_event WHERE user_id=? ORDER BY listened_at", (user.id,)).fetchall()
+        keys = ["listened_at", "artist", "title", "album", "recording_mbid", "duration_ms", "client"]
+        return {"user": user.username, "listens": [dict(zip(keys, r)) for r in rows]}
+
+    @app.delete("/history")
+    def delete_history(user: User = Depends(person)):
+        """Effacement de l'historique de l'utilisateur (droit à l'effacement)."""
+        with lock:
+            n = conn.execute("DELETE FROM listening_event WHERE user_id=?", (user.id,)).rowcount
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, "history.delete", f"user:{user.id}", str(n)))
+            conn.commit()
+        return {"deleted": n}
 
     return app

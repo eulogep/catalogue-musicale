@@ -10,8 +10,8 @@
 ## 2. Contenus présents dans le dépôt
 | Fichier | Constat | Action proposée |
 |---|---|---|
-| `test.mp3` (134 s, 256 kb/s, aucun tag) | Provenance inconnue | Confirmer la provenance, sinon retirer et remplacer par audio synthétique |
-| `test2.wav` (38 s, aucun tag) | Provenance inconnue | idem |
+| `test.mp3` (134 s, 256 kb/s, aucun tag) | Propriétaire (2026-12-16) : « juste des fichiers de musique pour tester » — titulaire des droits non identifié | Les tests n'en dépendent plus (fixture synthétique) ; retrait du dépôt public proposé, en attente d'accord |
+| `test2.wav` (38 s, aucun tag) | idem | idem |
 | `test_tags.wav` (5 s, tags « Moi / Mon Super Test ») | Fichier de test personnel probable | Conserver si confirmé |
 | `euloge.jpg` | Image personnelle probable | Confirmer |
 

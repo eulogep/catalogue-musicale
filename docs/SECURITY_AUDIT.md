@@ -24,8 +24,17 @@ Périmètre : code C existant (lecture), dépôt Git, choix d'architecture. Aucu
 - Hermes : compte de service lecture seule par défaut, aucune commande shell, suppression soumise à validation.
 
 ## Rose Core (Phase 1) — contrôles en place et testés
-- Jeton de service obligatoire (≥ 24 caractères, comparaison à temps constant) ; comptes/rôles : NOT STARTED.
+- Jeton de service (≥ 24 caractères, comparaison à temps constant) limité à l'administration des comptes (403 ailleurs).
+- Comptes `admin` / `member` : mots de passe scrypt salés (≥ 12 caractères), sessions opaques 24 h dont seul le SHA-256 est stocké, déconnexion, 5 échecs/minute par compte puis blocage temporaire, même message et même coût de calcul pour un compte inexistant.
+- Isolation : un membre ne voit que ses imports et sa bibliothèque ; l'objet d'un autre répond **404** ; un doublon importé par un autre utilisateur ne révèle ni identifiant ni emplacement. Validation de quarantaine réservée aux admins. Couvert par des tests IDOR.
+- Limites connues : pas de HTTPS intégré (à placer derrière un reverse proxy TLS), pas de rotation automatique des sessions, limiteur de tentatives en mémoire (remis à zéro au redémarrage).
 - Import confiné à la boîte de dépôt montée en lecture seule ; `../`, chemins absolus externes et liens symboliques refusés (tests).
 - `ffprobe` sans shell, `--` avant le chemin, limites CPU 15 s / mémoire 1 Gio / délai 20 s ; tags tronqués à 512 caractères.
 - Fichiers stockés sous un nom dérivé du SHA-256 (jamais le nom d'origine).
 - Conteneur : utilisateur non root, système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, port lié à 127.0.0.1.
+
+## Rose Core (Phase 2) — contrôles ajoutés
+- `fpcalc` lancé sans shell avec les mêmes limites que `ffprobe` ; empreinte calculée localement, jamais envoyée à un tiers.
+- MusicBrainz : désactivé par défaut, User-Agent identifiable, 1 requête/s, identifiants (UUID, ISRC) validés, textes tronqués ; les réponses ne modifient jamais la base sans décision humaine.
+- Historique : jeton d'écoute distinct de la session (seul son SHA-256 est stocké), régénérable ; corps ≤ 1 Mo, ≤ 1 000 écoutes par requête, champs validés ; un utilisateur ne lit, n'exporte et n'efface que son propre historique (tests).
+- Navidrome : activer le scrobbler impose `EnableExternalServices=true` ; la configuration opt-in coupe explicitement Last.fm, Deezer, Spotify et ne garde que l'agent ListenBrainz pointé vers `http://core:8080` (réseau Docker interne). Vérifié dans les journaux de Navidrome v0.65.0.

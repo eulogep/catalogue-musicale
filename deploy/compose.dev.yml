@@ -16,7 +16,14 @@ services:
       ND_ENABLEINSIGHTSCOLLECTOR: "false" # aucune télémétrie externe
       ND_LASTFM_ENABLED: "false"          # aucun service tiers par défaut
       ND_SPOTIFY_ID: ""
-      ND_ENABLEEXTERNALSERVICES: "false"
+      # Historique d'écoute vers Rose Core (opt-in : ROSE_SCROBBLE=true, profil core requis).
+      # Navidrome exige EnableExternalServices=true pour tout scrobbler ; on coupe donc explicitement
+      # Last.fm, Deezer et Spotify, et le seul « service externe » restant est Rose Core (réseau interne).
+      ND_ENABLEEXTERNALSERVICES: ${ROSE_SCROBBLE:-false}
+      ND_LISTENBRAINZ_ENABLED: ${ROSE_SCROBBLE:-false}
+      ND_LISTENBRAINZ_BASEURL: "http://core:8080/listenbrainz/1/"
+      ND_AGENTS: "listenbrainz"           # aucun agent de métadonnées tiers (Deezer/Last.fm/Spotify)
+      ND_DEEZER_ENABLED: "false"
       ND_SESSIONTIMEOUT: "24h"
     volumes:
       - navidrome-data:/data
