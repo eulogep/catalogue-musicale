@@ -7,8 +7,11 @@ from fastapi.testclient import TestClient
 
 from rose_core.api import create_app
 
-TOKEN = "t" * 32
-PASSWORD = "correct horse battery"
+import secrets
+
+# Générés à l'exécution : aucune valeur sensible écrite en dur dans le dépôt
+TOKEN = secrets.token_urlsafe(32)
+PASSWORD = secrets.token_urlsafe(16)
 
 
 def make_audio(path: Path, freq=440, title="Rose Test", fmt_args=("-c:a", "flac")):

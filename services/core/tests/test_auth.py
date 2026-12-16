@@ -1,3 +1,4 @@
+import secrets
 import sqlite3
 
 from conftest import PASSWORD, TOKEN, bearer, make_audio, new_user
@@ -6,10 +7,11 @@ from rose_core.db import connect
 
 
 def test_password_hash_roundtrip_and_salted():
-    h1, h2 = hash_password("un mot de passe long"), hash_password("un mot de passe long")
+    pw = secrets.token_urlsafe(16)  # généré à l'exécution : aucun mot de passe en clair dans le code
+    h1, h2 = hash_password(pw), hash_password(pw)
     assert h1 != h2 and h1.startswith("scrypt$")
-    assert verify_password("un mot de passe long", h1)
-    assert not verify_password("mauvais", h1)
+    assert verify_password(pw, h1)
+    assert not verify_password(pw + "x", h1)
     assert not verify_password("x", "md5$abc")
 
 
@@ -23,7 +25,7 @@ def test_login_wrong_password_and_throttling(app_env):
     client, *_ = app_env
     new_user(client, "alice")
     for _ in range(5):
-        assert client.post("/auth/login", json={"username": "alice", "password": "faux mot de passe"}).status_code == 401
+        assert client.post("/auth/login", json={"username": "alice", "password": PASSWORD + "x"}).status_code == 401
     r = client.post("/auth/login", json={"username": "alice", "password": PASSWORD})
     assert r.status_code == 401 and "tentatives" in r.json()["detail"]
 
@@ -36,7 +38,7 @@ def test_unknown_user_same_error(app_env):
 
 def test_weak_password_and_duplicate_username(app_env):
     client, *_ = app_env
-    assert client.post("/users", json={"username": "bob", "password": "court"}, headers=bearer(TOKEN)).status_code == 422
+    assert client.post("/users", json={"username": "bob", "password": PASSWORD[:5]}, headers=bearer(TOKEN)).status_code == 422
     new_user(client, "bob")
     r = client.post("/users", json={"username": "BOB", "password": PASSWORD}, headers=bearer(TOKEN))
     assert r.status_code == 409
