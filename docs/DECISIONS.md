@@ -1,0 +1,9 @@
+# DECISIONS (journal)
+
+| Date | ID | Décision | Statut |
+|---|---|---|---|
+| 2026-12-16 | ADR-0001 | Étendre ce dépôt + migration progressive ; code C conservé | PROPOSED |
+| 2026-12-16 | ADR-0002 | Navidrome (service) + Rose Core (FastAPI) + clients (Rose desktop / OpenSubsonic / PWA) ; SQLite d'abord | PROPOSED |
+| 2026-12-16 | ADR-0003 | Gouvernance des contenus : aucun téléchargeur, quarantaine par défaut | PROPOSED (règles fermes) |
+| 2026-12-16 | D-004 | Correctifs de build minimaux appliqués au code C (4 fichiers) après baseline | IMPLEMENTED, TESTED |
+| 2026-12-16 | D-005 | yt-dlp, spotDL, ytmusicapi, Downtify(-ng), DroppedNeedle : REJECT | VERIFIED (licences/fonctions lues) |
