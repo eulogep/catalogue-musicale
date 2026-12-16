@@ -231,37 +231,105 @@ window.rose popover contents { background-color: @rose_surface; color: @rose_tex
 window.rose .error { border-color: #ff6b6b; }
 
 /* ======================================================
- * Variante claire (Paramètres → Mode sombre désactivé)
+ * Thèmes alternatifs (bouton de thème : barre latérale / Paramètres)
+ *   window.rose            = A · Rose Nuit (défaut)
+ *   window.rose.papier     = B · Papier & Encre (clair)
+ *   window.rose.graphite   = C · Studio Graphite
  * ====================================================== */
-window.rose.light,
-window.rose.light .content { background-color: #f7f2ec; color: #231d1a; }
-window.rose.light .sidebar { background-color: #efe7de; border-right-color: #e3d8cc; }
-window.rose.light .sidebar row { color: #7c6f67; }
-window.rose.light .sidebar row:selected,
-window.rose.light list row:selected,
-window.rose.light listbox row:selected { background-color: #e9dfd5; color: #231d1a; }
-window.rose.light .sidebar row:hover,
-window.rose.light list row:hover,
-window.rose.light listbox row:hover { background-color: #efe5dc; color: #231d1a; }
-window.rose.light list, window.rose.light listbox { color: #231d1a; }
-window.rose.light .muted, window.rose.light .dim-label,
-window.rose.light .stat-label, window.rose.light .tile-sub,
-window.rose.light .now-artist, window.rose.light .time { color: #7c6f67; }
-window.rose.light entry, window.rose.light searchentry,
-window.rose.light button, window.rose.light .stat-card,
-window.rose.light .card, window.rose.light .player-bar,
-window.rose.light popover contents {
+
+/* --- B · Papier & Encre --- */
+window.rose.papier,
+window.rose.papier .content { background-color: #f7f2ec; color: #231d1a; }
+window.rose.papier .sidebar { background-color: #efe7de; border-right-color: #e3d8cc; }
+window.rose.papier .sidebar row { color: #7c6f67; border-radius: 10px; }
+window.rose.papier .sidebar row:selected,
+window.rose.papier list row:selected,
+window.rose.papier listbox row:selected { background-color: #e9dfd5; color: #231d1a; }
+window.rose.papier .sidebar row:selected { box-shadow: inset 3px 0 0 #c2415d; }
+window.rose.papier .sidebar row:hover,
+window.rose.papier list row:hover,
+window.rose.papier listbox row:hover { background-color: #efe5dc; color: #231d1a; }
+window.rose.papier list row, window.rose.papier listbox row { border-radius: 10px; }
+window.rose.papier list, window.rose.papier listbox { color: #231d1a; }
+window.rose.papier .muted, window.rose.papier .dim-label,
+window.rose.papier .stat-label, window.rose.papier .tile-sub,
+window.rose.papier .now-artist, window.rose.papier .time { color: #7c6f67; }
+window.rose.papier entry, window.rose.papier searchentry,
+window.rose.papier button, window.rose.papier .stat-card,
+window.rose.papier .card, window.rose.papier .player-bar,
+window.rose.papier popover contents {
   background-color: #ffffff; color: #231d1a; border-color: #e3d8cc;
 }
-window.rose.light button.flat, window.rose.light button.icon-button { background-color: transparent; border-color: transparent; color: #7c6f67; }
-window.rose.light button.suggested-action, window.rose.light button.accent,
-window.rose.light button.play-button { background-color: #c2415d; border-color: #c2415d; color: #ffffff; }
-window.rose.light .eyebrow { color: #c2415d; }
-window.rose.light separator, window.rose.light scale trough, window.rose.light switch { background-color: #e3d8cc; }
-window.rose.light scale slider, window.rose.light switch slider { background-color: #231d1a; }
-window.rose.light scale.volume highlight { background-color: #231d1a; }
-window.rose.light switch:checked { background-color: #c2415d; }
-window.rose.light .pill, window.rose.light .empty-state { border-color: #e3d8cc; color: #7c6f67; }
+window.rose.papier .stat-card, window.rose.papier .card { border-radius: 10px; }
+window.rose.papier .cover { border-radius: 10px; }
+window.rose.papier entry:focus-within, window.rose.papier searchentry:focus-within { border-color: #c2415d; }
+window.rose.papier button:hover { background-color: #e9dfd5; }
+window.rose.papier button.flat, window.rose.papier button.icon-button { background-color: transparent; border-color: transparent; color: #7c6f67; }
+window.rose.papier button.flat:hover, window.rose.papier button.icon-button:hover { background-color: #efe5dc; color: #231d1a; }
+window.rose.papier button.icon-button:checked { color: #c2415d; }
+window.rose.papier button.suggested-action, window.rose.papier button.accent,
+window.rose.papier menubutton.accent > button,
+window.rose.papier button.play-button { background-color: #c2415d; border-color: #c2415d; color: #ffffff; }
+window.rose.papier .eyebrow { color: #c2415d; }
+window.rose.papier .brand-dot { background-image: radial-gradient(circle at 35% 35%, #e8a87c, #c2415d); }
+window.rose.papier scale highlight { background-image: linear-gradient(90deg, #c2415d, #e8a87c); }
+window.rose.papier scale.vertical highlight { background-image: linear-gradient(0deg, #c2415d, #e8a87c); }
+window.rose.papier separator, window.rose.papier scale trough, window.rose.papier switch { background-color: #e3d8cc; }
+window.rose.papier scale slider, window.rose.papier switch slider { background-color: #231d1a; }
+window.rose.papier scale.volume highlight { background-image: none; background-color: #231d1a; }
+window.rose.papier switch:checked { background-color: #c2415d; }
+window.rose.papier .pill, window.rose.papier .empty-state { border-color: #e3d8cc; color: #7c6f67; }
+window.rose.papier .page-title, window.rose.papier .title-1, window.rose.papier .section-title,
+window.rose.papier .brand, window.rose.papier .stat-value { font-family: "DejaVu Serif", "Noto Serif", Georgia, serif; font-weight: 700; }
+
+/* --- C · Studio Graphite --- */
+window.rose.graphite,
+window.rose.graphite .content { background-color: #1b1d21; color: #eceef1; }
+window.rose.graphite .sidebar { background-color: #1b1d21; border-right-color: #33373e; }
+window.rose.graphite .sidebar row { color: #8b919a; border-radius: 4px; }
+window.rose.graphite .sidebar row:selected,
+window.rose.graphite list row:selected,
+window.rose.graphite listbox row:selected { background-color: #2e3238; color: #eceef1; }
+window.rose.graphite .sidebar row:selected { box-shadow: inset 3px 0 0 #3ccfb4; }
+window.rose.graphite .sidebar row:hover,
+window.rose.graphite list row:hover,
+window.rose.graphite listbox row:hover { background-color: #2a2d33; color: #eceef1; }
+window.rose.graphite list row, window.rose.graphite listbox row { border-radius: 4px; }
+window.rose.graphite list, window.rose.graphite listbox { color: #eceef1; }
+window.rose.graphite .muted, window.rose.graphite .dim-label,
+window.rose.graphite .stat-label, window.rose.graphite .tile-sub,
+window.rose.graphite .now-artist, window.rose.graphite .time { color: #8b919a; }
+window.rose.graphite entry, window.rose.graphite searchentry,
+window.rose.graphite button, window.rose.graphite .stat-card,
+window.rose.graphite .card, window.rose.graphite .player-bar,
+window.rose.graphite popover contents {
+  background-color: #24272c; color: #eceef1; border-color: #33373e;
+}
+window.rose.graphite .stat-card, window.rose.graphite .card { border-radius: 4px; }
+window.rose.graphite .cover { border-radius: 4px; }
+window.rose.graphite entry:focus-within, window.rose.graphite searchentry:focus-within { border-color: #3ccfb4; }
+window.rose.graphite button:hover { background-color: #2e3238; }
+window.rose.graphite button.flat, window.rose.graphite button.icon-button { background-color: transparent; border-color: transparent; color: #8b919a; }
+window.rose.graphite button.flat:hover, window.rose.graphite button.icon-button:hover { background-color: #2a2d33; color: #eceef1; }
+window.rose.graphite button.icon-button:checked { color: #3ccfb4; }
+window.rose.graphite button.suggested-action, window.rose.graphite button.accent,
+window.rose.graphite menubutton.accent > button,
+window.rose.graphite button.play-button { background-color: #3ccfb4; border-color: #3ccfb4; color: #0f1412; }
+window.rose.graphite .eyebrow { color: #3ccfb4; }
+window.rose.graphite .brand-dot { background-image: radial-gradient(circle at 35% 35%, #ff4f7b, #3ccfb4); }
+window.rose.graphite scale highlight { background-image: linear-gradient(90deg, #3ccfb4, #ff4f7b); }
+window.rose.graphite scale.vertical highlight { background-image: linear-gradient(0deg, #3ccfb4, #ff4f7b); }
+window.rose.graphite separator, window.rose.graphite scale trough, window.rose.graphite switch { background-color: #33373e; }
+window.rose.graphite scale slider, window.rose.graphite switch slider { background-color: #eceef1; }
+window.rose.graphite scale.volume highlight { background-image: none; background-color: #eceef1; }
+window.rose.graphite switch:checked { background-color: #3ccfb4; }
+window.rose.graphite .pill, window.rose.graphite .empty-state { border-color: #33373e; color: #8b919a; }
+window.rose.graphite .page-title, window.rose.graphite .title-1, window.rose.graphite .section-title,
+window.rose.graphite .brand, window.rose.graphite .stat-value { font-family: "DejaVu Sans Mono", "Noto Sans Mono", monospace;  }
+window.rose.graphite .page-title { text-transform: uppercase; letter-spacing: -1px; }
+
+/* Bouton de thème (bas de la barre latérale) */
+window.rose .theme-button { font-size: 12px; padding: 6px 12px; }
 
 /* Bouton « + » de la bibliothèque (GtkMenuButton contient un bouton) */
 window.rose menubutton.accent > button {
@@ -269,4 +337,3 @@ window.rose menubutton.accent > button {
   border-color: @rose_accent;
   color: @rose_on_accent;
 }
-window.rose.light menubutton.accent > button { background-color: #c2415d; border-color: #c2415d; color: #ffffff; }

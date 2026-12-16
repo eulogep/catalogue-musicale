@@ -173,13 +173,101 @@ static void on_volume_changed(GtkRange *range, gpointer data) {
 // --- Thème ---
 static GtkWidget *main_window = NULL;
 
-static gboolean toggle_dark_mode(GtkSwitch *sw, gboolean state, gpointer data) {
-  (void)sw; (void)data;
-  if (state)
-    gtk_widget_remove_css_class(main_window, "light");
-  else
-    gtk_widget_add_css_class(main_window, "light");
-  return FALSE; // laisse GtkSwitch mettre à jour son état
+typedef struct {
+  const char *id;    // valeur enregistrée / ROSE_THEME
+  const char *name;  // nom affiché
+  const char *klass; // classe CSS ajoutée à la fenêtre (NULL = défaut)
+} RoseTheme;
+
+static const RoseTheme THEMES[] = {
+    {"nuit", "Rose Nuit", NULL},
+    {"papier", "Papier & Encre", "papier"},
+    {"graphite", "Studio Graphite", "graphite"},
+};
+#define N_THEMES ((int)(sizeof(THEMES) / sizeof(THEMES[0])))
+
+static int current_theme = 0;
+static GtkWidget *theme_button = NULL;   // barre latérale
+static GtkWidget *theme_dropdown = NULL; // Paramètres
+static bool theme_syncing = false;
+
+static char *settings_path(void) {
+  return g_build_filename(g_get_user_config_dir(), "rose", "settings.ini", NULL);
+}
+
+static int theme_index(const char *id) {
+  if (g_strcmp0(id, "light") == 0) // ancien nom de la variante claire
+    id = "papier";
+  for (int i = 0; i < N_THEMES; i++)
+    if (g_strcmp0(id, THEMES[i].id) == 0)
+      return i;
+  return -1;
+}
+
+static int load_saved_theme(void) {
+  int idx = theme_index(g_getenv("ROSE_THEME")); // prioritaire (captures, tests)
+  if (idx >= 0)
+    return idx;
+  char *path = settings_path();
+  GKeyFile *kf = g_key_file_new();
+  if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL)) {
+    char *id = g_key_file_get_string(kf, "ui", "theme", NULL);
+    idx = theme_index(id);
+    g_free(id);
+  }
+  g_key_file_free(kf);
+  g_free(path);
+  return idx >= 0 ? idx : 0;
+}
+
+static void save_theme(int idx) {
+  char *path = settings_path();
+  char *dir = g_path_get_dirname(path);
+  g_mkdir_with_parents(dir, 0700);
+  GKeyFile *kf = g_key_file_new();
+  g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
+  g_key_file_set_string(kf, "ui", "theme", THEMES[idx].id);
+  g_key_file_save_to_file(kf, path, NULL);
+  g_key_file_free(kf);
+  g_free(dir);
+  g_free(path);
+}
+
+static void apply_theme(int idx, bool persist) {
+  if (idx < 0 || idx >= N_THEMES)
+    idx = 0;
+  for (int i = 0; i < N_THEMES; i++)
+    if (THEMES[i].klass)
+      gtk_widget_remove_css_class(main_window, THEMES[i].klass);
+  if (THEMES[idx].klass)
+    gtk_widget_add_css_class(main_window, THEMES[idx].klass);
+  current_theme = idx;
+
+  theme_syncing = true;
+  if (theme_button) {
+    char *label = g_strdup_printf("Thème : %s", THEMES[idx].name);
+    gtk_button_set_label(GTK_BUTTON(theme_button), label);
+    g_free(label);
+  }
+  if (theme_dropdown)
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(theme_dropdown), (guint)idx);
+  theme_syncing = false;
+
+  if (persist)
+    save_theme(idx);
+}
+
+// Bouton de la barre latérale : passe au thème suivant
+static void on_theme_cycle(GtkButton *btn, gpointer data) {
+  (void)btn; (void)data;
+  apply_theme((current_theme + 1) % N_THEMES, true);
+}
+
+// Liste déroulante des Paramètres
+static void on_theme_selected(GObject *dd, GParamSpec *pspec, gpointer data) {
+  (void)pspec; (void)data;
+  if (!theme_syncing)
+    apply_theme((int)gtk_drop_down_get_selected(GTK_DROP_DOWN(dd)), true);
 }
 
 static void load_css(void) {
@@ -258,6 +346,17 @@ static GtkWidget *build_sidebar(GtkWidget *stack) {
       sel = r;
   }
   gtk_list_box_select_row(GTK_LIST_BOX(nav), sel);
+
+  // Bas de la barre : bouton de thème (clic = thème suivant)
+  GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_set_vexpand(spacer, TRUE);
+  gtk_box_append(GTK_BOX(side), spacer);
+  theme_button = gtk_button_new_with_label("Thème");
+  gtk_widget_add_css_class(theme_button, "theme-button");
+  gtk_widget_set_tooltip_text(theme_button,
+                              "Changer de thème : Rose Nuit → Papier & Encre → Studio Graphite");
+  g_signal_connect(theme_button, "clicked", G_CALLBACK(on_theme_cycle), NULL);
+  gtk_box_append(GTK_BOX(side), theme_button);
   return side;
 }
 
@@ -388,23 +487,25 @@ static GtkWidget *build_settings_page(void) {
   gtk_widget_set_halign(card, GTK_ALIGN_START);
   GtkWidget *texts = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_set_hexpand(texts, TRUE);
-  GtkWidget *t = gtk_label_new("Mode sombre");
+  GtkWidget *t = gtk_label_new("Thème");
   gtk_widget_add_css_class(t, "now-title");
-  GtkWidget *s = gtk_label_new("Thème « Rose Nuit ». Désactive-le pour la variante claire.");
+  GtkWidget *s = gtk_label_new("Rose Nuit (sombre), Papier & Encre (clair) ou Studio Graphite.");
   gtk_widget_add_css_class(s, "tile-sub");
   gtk_widget_set_halign(t, GTK_ALIGN_START);
   gtk_widget_set_halign(s, GTK_ALIGN_START);
   gtk_box_append(GTK_BOX(texts), t);
   gtk_box_append(GTK_BOX(texts), s);
 
-  GtkWidget *sw = gtk_switch_new();
-  // ROSE_THEME=light démarre en variante claire
-  gtk_switch_set_active(GTK_SWITCH(sw), g_strcmp0(g_getenv("ROSE_THEME"), "light") != 0);
-  gtk_widget_set_valign(sw, GTK_ALIGN_CENTER);
-  g_signal_connect(sw, "state-set", G_CALLBACK(toggle_dark_mode), NULL);
+  const char *names[N_THEMES + 1];
+  for (int i = 0; i < N_THEMES; i++)
+    names[i] = THEMES[i].name;
+  names[N_THEMES] = NULL;
+  theme_dropdown = gtk_drop_down_new_from_strings(names);
+  gtk_widget_set_valign(theme_dropdown, GTK_ALIGN_CENTER);
+  g_signal_connect(theme_dropdown, "notify::selected", G_CALLBACK(on_theme_selected), NULL);
 
   gtk_box_append(GTK_BOX(card), texts);
-  gtk_box_append(GTK_BOX(card), sw);
+  gtk_box_append(GTK_BOX(card), theme_dropdown);
   gtk_box_append(GTK_BOX(page), card);
   return page;
 }
@@ -440,8 +541,6 @@ void window_create(GtkApplication *app) {
   GtkWidget *window = gtk_application_window_new(app);
   main_window = window;
   gtk_widget_add_css_class(window, "rose");
-  if (g_strcmp0(g_getenv("ROSE_THEME"), "light") == 0)
-    gtk_widget_add_css_class(window, "light");
   gtk_window_set_title(GTK_WINDOW(window), "Rose");
   gtk_window_set_default_size(GTK_WINDOW(window), 1100, 720);
 
@@ -471,6 +570,8 @@ void window_create(GtkApplication *app) {
   gtk_box_append(GTK_BOX(main_layout), content_area);
   gtk_box_append(GTK_BOX(global_vbox), main_layout);
   gtk_box_append(GTK_BOX(global_vbox), build_player_bar());
+
+  apply_theme(load_saved_theme(), false); // thème mémorisé (défaut : Rose Nuit)
 
   update_timer_id = g_timeout_add_seconds(1, update_progress, NULL);
   gtk_window_present(GTK_WINDOW(window));
