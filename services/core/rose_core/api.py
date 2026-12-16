@@ -22,6 +22,7 @@ from .governance import LicenseClaim
 from .importer import ImportRefused, Settings, approve, submit
 from .musicbrainz import MusicBrainzClient
 from . import history as hist
+from . import podcasts as pod
 
 
 class ImportRequest(BaseModel):
@@ -50,6 +51,16 @@ class SuggestionDecision(BaseModel):
     status: str = Field(pattern=r"^(ACCEPTED|REJECTED)$")
 
 
+class FeedCreate(BaseModel):
+    url: str = Field(min_length=10, max_length=2048)
+
+
+class FeedDecision(BaseModel):
+    status: str = Field(pattern=r"^(APPROVED|REJECTED)$")
+    attestation: str | None = Field(default=None, min_length=3, max_length=512,
+                                     description="Pourquoi ce flux est autorisé (ex. flux officiel de l'éditeur)")
+
+
 class LoginRequest(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
@@ -57,7 +68,8 @@ class LoginRequest(BaseModel):
 
 def create_app(token: str | None = None, db_path: str | None = None,
                inbox: str | None = None, store: str | None = None,
-               musicbrainz: MusicBrainzClient | None = None) -> FastAPI:
+               musicbrainz: MusicBrainzClient | None = None, podcasts_enabled: bool | None = None,
+               podcast_transport=None, podcast_resolve=None, podcast_min_interval_s: int | None = None) -> FastAPI:
     token = token or os.environ.get("ROSE_CORE_TOKEN")
     if not token or len(token) < 24:
         raise RuntimeError("ROSE_CORE_TOKEN manquant ou trop court (24 caractères minimum)")
@@ -67,6 +79,10 @@ def create_app(token: str | None = None, db_path: str | None = None,
     authn = Authenticator(conn)
     if musicbrainz is None and os.environ.get("ROSE_MB_ENABLED") == "1":
         musicbrainz = MusicBrainzClient()
+    if podcasts_enabled is None:
+        podcasts_enabled = os.environ.get("ROSE_PODCASTS_ENABLED") == "1"
+    net = {k: v for k, v in (("transport", podcast_transport), ("resolve", podcast_resolve)) if v is not None}
+    pod_interval = pod.MIN_REFRESH_S if podcast_min_interval_s is None else podcast_min_interval_s
     lock = threading.Lock()  # SQLite : une écriture à la fois
     app = FastAPI(title="Rose Core", version="0.2.0")
 
@@ -317,5 +333,81 @@ def create_app(token: str | None = None, db_path: str | None = None,
                          (user.username, "history.delete", f"user:{user.id}", str(n)))
             conn.commit()
         return {"deleted": n}
+
+    # --- Podcasts autorisés ----------------------------------------------------------------
+    def podcasts_on():
+        if not podcasts_enabled:
+            raise HTTPException(409, "Podcasts désactivés (ROSE_PODCASTS_ENABLED=1 : Rose Core contactera alors"
+                                     " les serveurs des flux approuvés)")
+
+    def own_feed(feed_id: int, user: User):
+        where, args = scope(user)
+        row = conn.execute(f"SELECT id FROM podcast_feed WHERE id=? AND {where}", (feed_id, *args)).fetchone()
+        if row is None:
+            raise HTTPException(404, "introuvable")
+
+    feed_cols = ["id", "url", "title", "site_url", "status", "attestation", "decided_by", "created_at"]
+
+    @app.post("/podcasts", status_code=201)
+    def add_podcast(req: FeedCreate, user: User = Depends(person)):
+        podcasts_on()
+        try:
+            feed_id = pod.add_feed(conn, user.id, req.url, **({"resolve": net["resolve"]} if "resolve" in net else {}))
+        except pod.PodcastError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"id": feed_id, "status": "PENDING"}
+
+    @app.get("/podcasts")
+    def list_podcasts(status: str | None = None, user: User = Depends(person)):
+        where, args = scope(user)
+        extra, extra_args = ("AND status=?", (status,)) if status else ("", ())
+        rows = conn.execute(f"SELECT {', '.join(feed_cols)} FROM podcast_feed WHERE {where} {extra} ORDER BY id",
+                            (*args, *extra_args)).fetchall()
+        return [dict(zip(feed_cols, r)) for r in rows]
+
+    @app.post("/podcasts/{feed_id}/decision")
+    def decide_podcast(feed_id: int, req: FeedDecision, user: User = Depends(admin)):
+        with lock:
+            try:
+                ok = pod.decide_feed(conn, feed_id, req.status, user.username, req.attestation)
+            except pod.PodcastError as e:
+                raise HTTPException(400, str(e)) from e
+            if not ok:
+                raise HTTPException(404, "introuvable")
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, f"podcast.{req.status.lower()}", f"podcast_feed:{feed_id}", req.attestation))
+            conn.commit()
+        return {"id": feed_id, "status": req.status}
+
+    @app.post("/podcasts/{feed_id}/refresh")
+    def refresh_podcast(feed_id: int, user: User = Depends(person)):
+        podcasts_on()
+        own_feed(feed_id, user)
+        try:
+            return pod.refresh_feed(conn, feed_id, lock=lock, min_interval_s=pod_interval, **net)
+        except pod.PodcastRefused as e:
+            raise HTTPException(409, str(e)) from e
+        except pod.PodcastError as e:  # flux injoignable ou invalide
+            raise HTTPException(502, str(e)) from e
+        except OSError as e:  # réseau
+            raise HTTPException(502, f"Flux injoignable : {type(e).__name__}") from e
+
+    @app.get("/podcasts/{feed_id}/episodes")
+    def podcast_episodes(feed_id: int, limit: int = 50, offset: int = 0, user: User = Depends(person)):
+        own_feed(feed_id, user)
+        keys = ["id", "title", "published_at", "duration_s", "enclosure_url", "enclosure_type"]
+        rows = conn.execute(f"SELECT {', '.join(keys)} FROM podcast_episode WHERE feed_id=?"
+                            " ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?",
+                            (feed_id, max(1, min(limit, 200)), max(0, offset))).fetchall()
+        # enclosure_url = lecture officielle chez l'éditeur ; Rose Core ne copie pas les fichiers.
+        return [dict(zip(keys, r)) for r in rows]
+
+    @app.delete("/podcasts/{feed_id}")
+    def delete_podcast(feed_id: int, user: User = Depends(person)):
+        own_feed(feed_id, user)
+        with lock:
+            conn.execute("DELETE FROM podcast_feed WHERE id=?", (feed_id,))
+            conn.commit()
+        return {"deleted": feed_id}
 
     return app

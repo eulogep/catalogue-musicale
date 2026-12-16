@@ -33,5 +33,6 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B27 | Rose desktop ↔ Rose Core (import via l'API au lieu du scan direct) | P2 | 2 | B25 |
 | B28 | Pipeline SBOM + Trivy quand le débit Docker Hub le permet (ou via la CI) | P1 | 1 | — |
 | B29 | Historique d'écoute (ListenBrainz-compatible) + stats/export/effacement | P2 | 2 | B12 | **FAIT** |
-| B30 | Podcasts autorisés (flux RSS validés par l'utilisateur, gouvernance ADR-0003) | P2 | 2 | B12 |
+| B30 | Podcasts autorisés (flux RSS validés par l'utilisateur, gouvernance ADR-0003) | P2 | 2 | B12 | **FAIT (test réseau réel à faire)** |
 | B31 | Test MusicBrainz réel (autoriser musicbrainz.org dans l'environnement) | P2 | 2 | utilisateur |
+| B32 | Podcasts dans l'appli iPhone (aujourd'hui disponibles via l'API Rose Core seulement) | P2 | 4 | B30 |

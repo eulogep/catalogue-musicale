@@ -71,3 +71,4 @@ Remarque droits : Navidrome sert `download` à tout utilisateur connecté ; c'es
 | Doublons entre formats | Le même enregistrement (mélodie synthétique 20 s) en plusieurs formats est signalé comme doublon probable (test) ; un son pur sans empreinte est toléré |
 | MusicBrainz | Analyse des réponses et limite 1 req/s testées avec des réponses simulées ; **aucun appel réel** (hôte non autorisé) |
 | Navidrome v0.65.0 → Rose Core | 1 scrobble Subsonic (`/rest/scrobble`) → 1 écoute enregistrée, stats correctes (1 exécution) |
+| Podcasts (PR 3) | 50/50 tests OK, couverture 94 % ; anti-SSRF, redirections, XML hostile, isolation testés avec un faux réseau ; aucun flux réel récupéré (pas de DNS direct dans l'environnement cloud) |

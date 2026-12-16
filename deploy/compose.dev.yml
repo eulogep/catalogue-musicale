@@ -48,6 +48,8 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       ROSE_CORE_TOKEN: ${ROSE_CORE_TOKEN:-}  # obligatoire (>= 24 caractères, jamais commité) : Rose Core refuse de démarrer sans
+      ROSE_PODCASTS_ENABLED: ${ROSE_PODCASTS_ENABLED:-0}  # 1 = récupérer les flux RSS approuvés (réseau sortant)
+      ROSE_MB_ENABLED: ${ROSE_MB_ENABLED:-0}              # 1 = propositions MusicBrainz (réseau sortant)
     volumes:
       - ${ROSE_INBOX_DIR:-./.rose/inbox}:/inbox:ro
       - ${ROSE_STORE_DIR:-./.rose/store}:/store

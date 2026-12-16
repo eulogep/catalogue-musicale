@@ -17,3 +17,4 @@
 | 2026-12-16 | D-013 | Doublons : Chromaprint local (similarité ≥ 0,80, décalage ≤ 40 trames) ; aucune fusion ni suppression automatique, décision humaine | IMPLEMENTED, TESTED |
 | 2026-12-16 | D-014 | MusicBrainz désactivé par défaut (`ROSE_MB_ENABLED=1`), 1 requête/s, simples propositions à valider ; aucun envoi d'empreinte à AcoustID | IMPLEMENTED |
 | 2026-12-16 | D-015 | Historique : Rose Core expose une API compatible ListenBrainz que Navidrome utilise comme « serveur ListenBrainz » ; données locales, rien vers ListenBrainz.org ; opt-in `ROSE_SCROBBLE` avec Last.fm/Deezer/Spotify coupés | IMPLEMENTED, TESTED |
+| 2026-12-16 | D-016 | Podcasts : abonnement RSS en attente jusqu'à approbation d'un admin avec attestation ; Rose Core lit le flux (métadonnées) mais ne télécharge aucun épisode, le client lit l'URL officielle ; désactivé par défaut (`ROSE_PODCASTS_ENABLED=1`) | IMPLEMENTED, TESTED |

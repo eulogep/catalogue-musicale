@@ -84,6 +84,38 @@ MIGRATIONS = {
     );
     CREATE INDEX IF NOT EXISTS ix_listening_user_time ON listening_event(user_id, listened_at DESC);
     """,
+    # v6 : podcasts autorisés (flux RSS approuvés par un admin ; métadonnées seulement, pas de fichiers)
+    6: """
+    CREATE TABLE IF NOT EXISTS podcast_feed (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_id      INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      url           TEXT NOT NULL,
+      title         TEXT,
+      site_url      TEXT,
+      status        TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+      attestation   TEXT,                           -- ex. « flux officiel publié sur le site de l'éditeur »
+      decided_by    TEXT,
+      decided_at    TEXT,
+      etag          TEXT,
+      last_modified TEXT,
+      last_fetched  REAL,
+      created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE (owner_id, url)
+    );
+    CREATE TABLE IF NOT EXISTS podcast_episode (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      feed_id          INTEGER NOT NULL REFERENCES podcast_feed(id) ON DELETE CASCADE,
+      guid             TEXT NOT NULL,
+      title            TEXT NOT NULL,
+      published_at     INTEGER,
+      duration_s       INTEGER,
+      enclosure_url    TEXT NOT NULL,                -- URL officielle de l'éditeur ; jamais téléchargée par Rose Core
+      enclosure_type   TEXT,
+      enclosure_length INTEGER,
+      UNIQUE (feed_id, guid)
+    );
+    CREATE INDEX IF NOT EXISTS ix_podcast_episode_feed ON podcast_episode(feed_id, published_at DESC);
+    """,
 }
 
 

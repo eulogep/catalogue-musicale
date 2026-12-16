@@ -110,9 +110,9 @@ Feu vert (« go ») donné par l'utilisateur le 2026-12-16. Périmètre annoncé
 | Navidrome → Rose Core (scrobbles transférés) | TESTED bout en bout : lien du jeton accepté par Navidrome v0.65.0, 1 scrobble Subsonic → 1 écoute dans `/history` et `/stats` | opt-in `ROSE_SCROBBLE=true` dans `deploy/compose.dev.yml` |
 | Statistiques (top artistes/titres, minutes, par jour), export JSON, effacement de son historique | TESTED | `GET /stats`, `GET /history/export`, `DELETE /history` |
 | beets | NOT STARTED (pas nécessaire pour l'instant : Rose Core couvre import + MusicBrainz + doublons) | — |
-| Podcasts autorisés | NOT STARTED | — |
+| Podcasts autorisés (flux RSS approuvés par un admin avec attestation ; épisodes lus à la source, jamais copiés) | TESTED avec un faux réseau ; **récupération réelle non testée** (pas de résolution DNS directe dans l'environnement cloud) | `rose_core/podcasts.py`, `tests/test_podcasts.py` (PR 3) |
 
-Mesures : 37 tests pytest OK, couverture 95 % ; pip-audit : aucune vulnérabilité connue. Coûts : 0 €.
+Mesures : 37 tests pytest OK, couverture 95 % (PR 2) ; avec les podcasts : 50 tests, couverture 94 % (PR 3) ; pip-audit : aucune vulnérabilité connue. Coûts : 0 €.
 Confidentialité : l'historique reste dans la base locale de Rose Core ; rien n'est envoyé à ListenBrainz.org ni à un fournisseur d'IA.
 
 ## Validations humaines nécessaires
