@@ -2,7 +2,7 @@
 
 | ID | Risque | Probabilité | Impact | Mitigation | Statut |
 |---|---|---|---|---|---|
-| R1 | Fichiers audio de provenance inconnue dans un dépôt public | Moyenne | Juridique | Fichiers retirés de l'arbre (B03) ; restent dans l'historique | Mitigé |
+| R1 | Fichiers audio de provenance inconnue dans un dépôt public | Moyenne | Juridique | Confirmer ou retirer (B03) | Ouvert |
 | R2 | Licence du dépôt / droits des auteurs tiers non clarifiés | Moyenne | Juridique | B02 | Ouvert |
 | R3 | Poids IA non commerciaux utilisés hors scénario personnel | Faible | Juridique | Registre `license_weights`, blocage scénario C | Ouvert |
 | R4 | Fuite de l'historique d'écoute vers un LLM distant | Moyenne | Vie privée | Ollama local par défaut, consentement explicite | Ouvert |
