@@ -80,7 +80,7 @@ Feu vert donné par l'utilisateur le 2026-12-16 (titulaire unique des droits, li
 | Chaîne bout en bout Rose Core → Navidrome | TESTED | 10 publiés visibles, 10 en quarantaine invisibles |
 | Comptes utilisateurs / rôles + isolation (IDOR) | TESTED (26 tests au total, couverture 95 %) | `services/core/rose_core/auth.py`, `tests/test_auth.py` |
 | Client iPhone simulé (API OpenSubsonic) | TESTED (28/28) | `tools/sim_ios_client.py`, `BENCHMARK_RESULTS.md` |
-| Test sur iPhone réel (arrière-plan, écran verrouillé, Bluetooth) | **BLOCKED** (nécessite ton iPhone) | procédure ci-dessous |
+| Test sur iPhone réel | **PARTIAL** — retour du propriétaire le 2026-12-16 : « ça marche plutôt bien » ; détails (arrière-plan, écran verrouillé, Bluetooth, 4G, appli utilisée) non rapportés | procédure ci-dessous |
 | SBOM / Trivy | NOT STARTED | B28 |
 
 Coûts : 0 €. Fonctionnalités réellement disponibles : Rose desktop (Linux) ; Navidrome + Rose Core en local via Docker Compose.
