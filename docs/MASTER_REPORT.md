@@ -94,5 +94,6 @@ Coûts : 0 €. Fonctionnalités réellement disponibles : Rose desktop (Linux) 
 Je n'ai pas vérifié ces applications iOS sur un appareil réel.
 
 ## Validations humaines nécessaires
+- Provenance de `test.mp3` / `test2.wav` (toujours ouverte).
 - Accès Hermes / Contabo (toujours BLOCKED).
-- `test.mp3` / `test2.wav` : retirés du dépôt le 2026-12-16 (historique non réécrit).
+- Retrait de `test.mp3` / `test2.wav` du dépôt public (proposé, en attente).

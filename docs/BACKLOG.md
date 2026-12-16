@@ -6,7 +6,7 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 |---|---|---|---|---|
 | B01 | Valider ADR-0001/0002/0003 (client principal : décidé, D-006) | P0 | 0 | utilisateur |
 | B02 | Clarifier licence du dépôt et droits sur le code C des auteurs cités | P0 | 0 | utilisateur | **FAIT (GPL-3.0-or-later)** |
-| B03 | Confirmer provenance de `test.mp3`, `test2.wav`, `euloge.jpg` ; sinon remplacer par audio synthétique | P0 | 0 | utilisateur | **FAIT pour l'audio (retiré) ; `euloge.jpg` à confirmer** |
+| B03 | Confirmer provenance de `test.mp3`, `test2.wav`, `euloge.jpg` ; sinon remplacer par audio synthétique | P0 | 0 | utilisateur |
 | B04 | Donner accès lecture seule à Hermes / dossiers projets (ou export) pour l'inventaire | P0 | 0 | utilisateur |
 | B05 | CI GitHub Actions : build CMake Rose + smoke test Xvfb | P1 | 1 | — (proposée dans cette PR) | **FAIT** |
 | B06 | Ajouter Gitleaks, Semgrep, OSV-Scanner, SBOM (Syft) en CI | P1 | 1 | B05 | **PARTIEL (Gitleaks, cppcheck, pip-audit ; SBOM/Trivy à faire)** |
