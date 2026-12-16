@@ -84,3 +84,14 @@ Protocole : `tools/gen_synthetic_history.py --evaluate --seed 1..10` (300 sessio
 | hasard (référence) | 0,037 ± 0,013 | 0,056 ± 0,019 | 0,045 ± 0,017 |
 
 Lecture : toutes les stratégies battent le hasard (×2 à ×4,7 en NDCG). Sur ces données, la popularité est la meilleure, d'où son choix par défaut. Limite : dans le générateur, chaque session tire un goût indépendamment de la précédente, ce qui désavantage la co-écoute ; **ces chiffres ne disent rien de ton usage réel**. À refaire sur ton historique.
+
+## Phase 3 — analyse audio (2026-12-16)
+Protocole : `PYTHONPATH=services/core python3 tools/eval_audio_analysis.py --seed-base {0,100,200}`. 216 morceaux synthétiques de 30 s par série : 9 tempos (70 à 174 BPM) × 24 tonalités ; accords I–IV–V–I, mélodie aléatoire dans la gamme, percussion sur les temps.
+
+| Mesure | Résultat (3 séries, 648 morceaux) |
+|---|---|
+| Tempo à ±4 % | 648/648 |
+| Tonalité exacte (note + mode) | 648/648 |
+| Version initiale (FFT 2048 pour la tonalité) | 73 % de tonalités justes, surtout des confusions à la quinte ; corrigé par une FFT 8192 (résolution suffisante pour les demi-tons graves) |
+
+Limite : ces morceaux sont « faciles » (harmonie et rythme nets). Aucune mesure sur de la vraie musique : il faudrait un jeu annoté dont les droits le permettent (ex. tes propres morceaux, dont tu connais tempo et tonalité).

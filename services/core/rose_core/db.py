@@ -116,6 +116,19 @@ MIGRATIONS = {
     );
     CREATE INDEX IF NOT EXISTS ix_podcast_episode_feed ON podcast_episode(feed_id, published_at DESC);
     """,
+    # v7 : analyse audio locale (tempo, tonalité, notation Camelot) — Phase 3
+    7: """
+    CREATE TABLE IF NOT EXISTS audio_analysis (
+      audio_file_id  INTEGER PRIMARY KEY REFERENCES audio_file(id) ON DELETE CASCADE,
+      bpm            REAL NOT NULL,
+      bpm_confidence REAL NOT NULL,
+      musical_key    TEXT NOT NULL,
+      camelot        TEXT NOT NULL,
+      key_confidence REAL NOT NULL,
+      analyzer       TEXT NOT NULL,
+      analyzed_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    """,
 }
 
 

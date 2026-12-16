@@ -23,7 +23,7 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique | **FAIT (mesuré sur données synthétiques)** |
 | B18 | CLAP : recherche en langage naturel, évaluée vs recherche par tags | P2 | 3 | B17 |
 | B19 | Karaoké : Demucs + WhisperX → `LigneParole` | P2 | 3 | — |
-| B20 | Assistant DJ : BPM/tonalité (librosa) + ordre Camelot | P2 | 3 | B18 |
+| B20 | Assistant DJ : BPM/tonalité (librosa) + ordre Camelot | P2 | 3 | B18 | **FAIT (numpy au lieu de librosa ; vérifié sur synthétique seulement)** |
 | B21 | Studio IA ACE-Step 1.5 isolé (mesure GPU/RAM d'abord) | P2 | 4 | matériel |
 | B22 | Skills Hermes (contrats `SKILLS_REGISTRY.md`) | P2 | 5 | B04 |
 | B23 | Audit Euloge Cloud / Contabo | P2 | 5 | accès |

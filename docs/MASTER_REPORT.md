@@ -127,7 +127,9 @@ Feu vert donné par l'utilisateur le 2026-12-16 (« t'as mon feu vert »). Premi
 |---|---|---|
 | Recommandations déterministes (popularité avec décroissance, co-écoute par session, hybride + redécouverte de la bibliothèque), chaque résultat avec sa raison | TESTED | `rose_core/reco.py`, `tests/test_reco.py`, `GET /recommendations` |
 | Évaluation Precision@K / Recall@K / NDCG@K (prédiction de la session suivante) | TESTED sur historique **synthétique** ; à refaire sur ton vrai historique (`GET /recommendations/evaluation`) | `tools/gen_synthetic_history.py`, `BENCHMARK_RESULTS.md` |
-| Analyse audio (BPM, tonalité), recherche en langage naturel (CLAP), assistant local, karaoké, assistant DJ | NOT STARTED | B18–B20 |
+| Analyse audio locale : tempo (BPM), tonalité, notation Camelot | TESTED sur 648 morceaux **synthétiques** (3 séries × 216) : tempo à ±4 % 648/648, tonalité exacte 648/648 ; **non vérifié sur de la vraie musique** | `rose_core/analysis.py`, `tools/eval_audio_analysis.py`, `POST /audio/{id}/analyze` |
+| Assistant DJ : ordre de lecture (tonalités compatibles, tempos proches), qualité de chaque transition | TESTED | `POST /dj/order` |
+| Recherche en langage naturel (CLAP), assistant local, karaoké | NOT STARTED | B18, B19 |
 
 Confidentialité : calcul local, à partir de ton seul historique ; aucun mélange entre utilisateurs, rien envoyé à un tiers.
-Tests : 54 pytest OK, couverture 94 %.
+Tests : 61 pytest OK, couverture 94 %. Nouvelle dépendance : numpy 2.5.5 (BSD-3-Clause, pip-audit sans alerte).

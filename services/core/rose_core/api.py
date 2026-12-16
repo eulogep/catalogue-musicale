@@ -24,6 +24,7 @@ from .musicbrainz import MusicBrainzClient
 from . import history as hist
 from . import podcasts as pod
 from . import reco
+from . import analysis as ana
 
 
 class ImportRequest(BaseModel):
@@ -60,6 +61,11 @@ class FeedDecision(BaseModel):
     status: str = Field(pattern=r"^(APPROVED|REJECTED)$")
     attestation: str | None = Field(default=None, min_length=3, max_length=512,
                                      description="Pourquoi ce flux est autorisé (ex. flux officiel de l'éditeur)")
+
+
+class DjRequest(BaseModel):
+    audio_ids: list[int] = Field(min_length=2, max_length=200)
+    start: int | None = None
 
 
 class LoginRequest(BaseModel):
@@ -426,5 +432,50 @@ def create_app(token: str | None = None, db_path: str | None = None,
     def recommendations_evaluation(k: int = 10, user: User = Depends(person)):
         with lock:
             return reco.evaluate(conn, user.id, max(1, min(k, 100)))
+
+    # --- Analyse audio et assistant DJ (Phase 3) -------------------------------------------
+    an_cols = ["bpm", "bpm_confidence", "musical_key", "camelot", "key_confidence", "analyzer"]
+
+    @app.post("/audio/{audio_id}/analyze")
+    def analyze_audio(audio_id: int, user: User = Depends(person)):
+        where, args = scope(user)
+        row = conn.execute(f"SELECT stored_path FROM audio_file WHERE id=? AND {where}", (audio_id, *args)).fetchone()
+        if row is None:
+            raise HTTPException(404, "introuvable")
+        try:
+            a = ana.analyze(settings.store / row[0])  # calcul local, hors verrou
+        except ana.AnalysisError as e:
+            raise HTTPException(422, str(e)) from e
+        with lock:
+            conn.execute("INSERT OR REPLACE INTO audio_analysis(audio_file_id, bpm, bpm_confidence, musical_key, camelot,"
+                         " key_confidence, analyzer) VALUES (?,?,?,?,?,?,?)",
+                         (audio_id, a.bpm, a.bpm_confidence, a.key, a.camelot, a.key_confidence, ana.VERSION))
+            conn.commit()
+        return get_analysis(audio_id, user)
+
+    @app.get("/audio/{audio_id}/analysis")
+    def get_analysis(audio_id: int, user: User = Depends(person)):
+        where, args = scope(user, "f.owner_id")
+        row = conn.execute(f"SELECT {', '.join('x.' + c for c in an_cols)} FROM audio_analysis x"
+                           f" JOIN audio_file f ON f.id=x.audio_file_id WHERE x.audio_file_id=? AND {where}",
+                           (audio_id, *args)).fetchone()
+        if row is None:
+            raise HTTPException(404, "pas encore analysé (POST /audio/{id}/analyze)")
+        return {"audio_file_id": audio_id, **dict(zip(an_cols, row))}
+
+    @app.post("/dj/order")
+    def dj_order(req: DjRequest, user: User = Depends(person)):
+        """Ordre de lecture qui enchaîne des tonalités compatibles (Camelot) et des tempos proches."""
+        where, args = scope(user, "f.owner_id")
+        ids = sorted(set(req.audio_ids))
+        marks = ",".join("?" * len(ids))
+        rows = conn.execute(f"SELECT f.id, f.title, f.artist, x.bpm, x.camelot, x.musical_key FROM audio_file f"
+                            f" JOIN audio_analysis x ON x.audio_file_id=f.id WHERE f.id IN ({marks}) AND {where}",
+                            (*ids, *args)).fetchall()
+        found = {r[0] for r in rows}
+        if missing := [i for i in ids if i not in found]:
+            raise HTTPException(404, f"introuvables ou non analysés : {missing}")
+        tracks = [dict(zip(["id", "title", "artist", "bpm", "camelot", "key"], r)) for r in rows]
+        return ana.dj_order(tracks, req.start)
 
     return app
