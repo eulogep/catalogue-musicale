@@ -1,4 +1,5 @@
 #include "../../../include/database/dao_musique.h"
+#include "../../../include/gui/rose_ui.h"
 #include <gtk/gtk.h>
 
 // --- CALLBACKS ---
@@ -12,10 +13,16 @@ static void add_stat_row(int id, const char *titre, const char *artiste,
   // works)
   int count = dao_get_play_count(id);
 
-  snprintf(texte, 256, "<b>%s</b> - %s\n<small>Écouté %d fois</small>", titre,
-           artiste, count);
+  char *t_esc = g_markup_escape_text(titre ? titre : "Inconnu", -1);
+  char *a_esc = g_markup_escape_text(artiste ? artiste : "Inconnu", -1);
+  snprintf(texte, 256, "<b>%s</b>\n<small>%s · écouté %d fois</small>", t_esc,
+           a_esc, count);
+  g_free(t_esc);
+  g_free(a_esc);
 
-  GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+  GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
+  (void)duree; (void)chemin;
+  gtk_box_append(GTK_BOX(row), rose_cover_new(titre, NULL, 40));
   GtkWidget *label = gtk_label_new(NULL);
   gtk_label_set_markup(GTK_LABEL(label), texte);
 
@@ -25,20 +32,18 @@ static void add_stat_row(int id, const char *titre, const char *artiste,
 
 // --- CREATION ---
 GtkWidget *page_stats_create() {
-  GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 20);
-  gtk_widget_set_margin_top(vbox, 20);
-  gtk_widget_set_margin_start(vbox, 20);
-  gtk_widget_set_margin_end(vbox, 20);
+  GtkWidget *scroll = gtk_scrolled_window_new();
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER,
+                                 GTK_POLICY_AUTOMATIC);
+  GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+  rose_page_margins(vbox);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), vbox);
 
-  GtkWidget *label_title = gtk_label_new(NULL);
-  gtk_label_set_markup(
-      GTK_LABEL(label_title),
-      "<span size='xx-large' weight='bold'>Statistiques</span>");
-  gtk_box_append(GTK_BOX(vbox), label_title);
+  gtk_box_append(GTK_BOX(vbox), rose_page_header("Tes écoutes", "Statistiques"));
 
   // Top Tracks
-  GtkWidget *lbl_top = gtk_label_new("<b>Top 10 Titres les plus écoutés</b>");
-  gtk_label_set_use_markup(GTK_LABEL(lbl_top), TRUE);
+  GtkWidget *lbl_top = gtk_label_new("Top 10 des titres les plus écoutés");
+  gtk_widget_add_css_class(lbl_top, "section-title");
   gtk_widget_set_halign(lbl_top, GTK_ALIGN_START);
   gtk_box_append(GTK_BOX(vbox), lbl_top);
 
@@ -48,8 +53,8 @@ GtkWidget *page_stats_create() {
   gtk_box_append(GTK_BOX(vbox), list_top);
 
   // Recent Tracks
-  GtkWidget *lbl_recent = gtk_label_new("<b>Récemment écoutés</b>");
-  gtk_label_set_use_markup(GTK_LABEL(lbl_recent), TRUE);
+  GtkWidget *lbl_recent = gtk_label_new("Écoutés récemment");
+  gtk_widget_add_css_class(lbl_recent, "section-title");
   gtk_widget_set_halign(lbl_recent, GTK_ALIGN_START);
   gtk_box_append(GTK_BOX(vbox), lbl_recent);
 
@@ -58,10 +63,5 @@ GtkWidget *page_stats_create() {
   dao_get_recent_tracks(add_stat_row, list_recent, 10);
   gtk_box_append(GTK_BOX(vbox), list_recent);
 
-  // Refresh button
-  GtkWidget *btn_refresh = gtk_button_new_with_label("Actualiser");
-  // Simple way to refresh: just destroy and recreate?
-  // For now, static load is fine.
-
-  return vbox;
+  return scroll;
 }

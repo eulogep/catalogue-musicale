@@ -1,4 +1,5 @@
 #include "../../../include/audio/lecteur.h"
+#include "../../../include/gui/rose_ui.h"
 #include <gtk/gtk.h>
 
 // 10 bandes d'égaliseur
@@ -41,14 +42,8 @@ static void on_reset_clicked(GtkButton *btn, gpointer user_data) {
 
 GtkWidget *page_equalizer_create() {
   GtkWidget *container = gtk_box_new(GTK_ORIENTATION_VERTICAL, 20);
-  gtk_widget_set_margin_top(container, 20);
-  gtk_widget_set_margin_bottom(container, 20);
-  gtk_widget_set_margin_start(container, 20);
-  gtk_widget_set_margin_end(container, 20);
-
-  GtkWidget *lbl_title = gtk_label_new("Equalizer (10 Bands)");
-  gtk_widget_add_css_class(lbl_title, "title-1");
-  gtk_box_append(GTK_BOX(container), lbl_title);
+  rose_page_margins(container);
+  gtk_box_append(GTK_BOX(container), rose_page_header("10 bandes", "Égaliseur"));
 
   // Grid or HBox for sliders
   GtkWidget *sliders_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 15);
@@ -87,7 +82,7 @@ GtkWidget *page_equalizer_create() {
   gtk_box_append(GTK_BOX(container), sliders_box);
 
   // Reset Button
-  GtkWidget *btn_reset = gtk_button_new_with_label("Reset to Flat");
+  GtkWidget *btn_reset = gtk_button_new_with_label("Remettre à plat");
   g_signal_connect(btn_reset, "clicked", G_CALLBACK(on_reset_clicked),
                    sliders_box);
   gtk_widget_set_halign(btn_reset, GTK_ALIGN_CENTER);

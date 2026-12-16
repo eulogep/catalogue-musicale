@@ -479,6 +479,78 @@ char *dao_get_album_cover(int id_musique) {
   return path;
 }
 
+// Pochette de l'album d'un fichier (NULL si inconnue). A libérer avec free().
+char *dao_get_album_cover_by_path(const char *path) {
+  sqlite3 *db = db_get_connexion();
+  if (!db || !path)
+    return NULL;
+
+  const char *sql = "SELECT A.cover_path FROM Musique M "
+                    "JOIN Album A ON M.id_album_fk = A.id "
+                    "WHERE M.file_path = ?;";
+  sqlite3_stmt *stmt;
+  char *cover = NULL;
+  if (sqlite3_prepare_v2(db, sql, -1, &stmt, 0) == SQLITE_OK) {
+    sqlite3_bind_text(stmt, 1, path, -1, SQLITE_STATIC);
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+      const char *res = (const char *)sqlite3_column_text(stmt, 0);
+      if (res)
+        cover = strdup(res);
+    }
+    sqlite3_finalize(stmt);
+  }
+  return cover;
+}
+
+// Nom de l'artiste d'un fichier (NULL si inconnu). A libérer avec free().
+char *dao_get_artist_by_path(const char *path) {
+  sqlite3 *db = db_get_connexion();
+  if (!db || !path)
+    return NULL;
+
+  const char *sql = "SELECT A.nom FROM Musique M "
+                    "JOIN Artiste A ON M.id_artiste_fk = A.id "
+                    "WHERE M.file_path = ?;";
+  sqlite3_stmt *stmt;
+  char *nom = NULL;
+  if (sqlite3_prepare_v2(db, sql, -1, &stmt, 0) == SQLITE_OK) {
+    sqlite3_bind_text(stmt, 1, path, -1, SQLITE_STATIC);
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+      const char *res = (const char *)sqlite3_column_text(stmt, 0);
+      if (res)
+        nom = strdup(res);
+    }
+    sqlite3_finalize(stmt);
+  }
+  return nom;
+}
+
+// Compte les lignes d'une table connue (Musique, Album, Artiste, Playlist).
+int dao_count(const char *table) {
+  static const char *allowed[] = {"Musique", "Album", "Artiste", "Playlist"};
+  sqlite3 *db = db_get_connexion();
+  if (!db || !table)
+    return 0;
+  const char *sql = NULL;
+  for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); i++) {
+    if (strcmp(table, allowed[i]) == 0)
+      sql = allowed[i];
+  }
+  if (!sql)
+    return 0; // table non autorisée : pas de SQL dynamique arbitraire
+
+  char query[64];
+  snprintf(query, sizeof(query), "SELECT COUNT(*) FROM %s;", sql);
+  sqlite3_stmt *stmt;
+  int n = 0;
+  if (sqlite3_prepare_v2(db, query, -1, &stmt, 0) == SQLITE_OK) {
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+      n = sqlite3_column_int(stmt, 0);
+    sqlite3_finalize(stmt);
+  }
+  return n;
+}
+
 // --- RECHERCHE & FILTRES ---
 
 void dao_search_musiques(const char *keyword, int genre_filter_id,

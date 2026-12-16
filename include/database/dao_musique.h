@@ -33,6 +33,8 @@ int dao_get_total_play_time();
 // Album Artwork
 char *dao_get_album_cover(int id_musique);
 char *dao_get_album_cover_by_path(const char *path);
+char *dao_get_artist_by_path(const char *path);
+int dao_count(const char *table);
 
 // Recherche & Filtres
 void dao_search_musiques(const char *keyword, int genre_filter_id,

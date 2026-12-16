@@ -6,6 +6,8 @@
 #include "files.h"
 #include "gui/dialog.h"
 #include "gui/import_dialog.h"
+#include "gui/rose_ui.h"
+#include <stdlib.h>
 #include <gtk/gtk.h>
 
 // Variable globale pour la liste
@@ -35,15 +37,20 @@ static GtkWidget *stack_library =
 static void ajouter_ligne_ui(int id, const char *titre, const char *artiste,
                              int duree, const char *chemin, void *user_data) {
   // 1. On crée une ligne horizontale (Box)
-  GtkWidget *row_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+  GtkWidget *row_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
 
-  // 2. Icône
-  GtkWidget *icon = gtk_image_new_from_icon_name("audio-x-generic");
+  // 2. Pochette (image de l'album ou tuile colorée)
+  char *cover_path = dao_get_album_cover(id);
+  GtkWidget *icon = rose_cover_new(titre, cover_path, 40);
+  free(cover_path);
 
   // 3. Titre et Artiste
   char texte_complet[256];
-  snprintf(texte_complet, 256, "<b>%s</b>\n<small>%s</small>",
-           titre ? titre : "Inconnu", artiste ? artiste : "Inconnu");
+  char *t_esc = g_markup_escape_text(titre ? titre : "Inconnu", -1);
+  char *a_esc = g_markup_escape_text(artiste ? artiste : "Inconnu", -1);
+  snprintf(texte_complet, 256, "<b>%s</b>\n<small>%s</small>", t_esc, a_esc);
+  g_free(t_esc);
+  g_free(a_esc);
 
   GtkWidget *label = gtk_label_new(NULL);
   gtk_label_set_markup(GTK_LABEL(label), texte_complet);
@@ -54,6 +61,7 @@ static void ajouter_ligne_ui(int id, const char *titre, const char *artiste,
   char texte_duree[32];
   snprintf(texte_duree, 32, "%d:%02d", duree / 60, duree % 60);
   GtkWidget *lbl_duree = gtk_label_new(texte_duree);
+  gtk_widget_add_css_class(lbl_duree, "muted");
 
   // 5. Assemblage
   gtk_box_append(GTK_BOX(row_box), icon);
@@ -474,22 +482,21 @@ GtkWidget *page_get_current_library() {
                                 GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT_RIGHT);
 
   // 2. LA VUE PRINCIPALE (Ce qu'on avait avant)
-  GtkWidget *main_view = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-  gtk_widget_set_margin_top(main_view, 20);
-  gtk_widget_set_margin_start(main_view, 20);
-  gtk_widget_set_margin_end(main_view, 20);
+  GtkWidget *main_view = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+  rose_page_margins(main_view);
+
+  gtk_box_append(GTK_BOX(main_view), rose_page_header("Ta collection", "Bibliothèque"));
 
   GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 
-  GtkWidget *label = gtk_label_new("Your Library");
-  gtk_widget_set_halign(label, GTK_ALIGN_START);
-
   GtkWidget *search = gtk_search_entry_new();
+  g_object_set(search, "placeholder-text", "Rechercher dans la bibliothèque…", NULL);
+  gtk_widget_set_hexpand(search, TRUE);
 
   GtkWidget *btn_add = gtk_menu_button_new(); // Changé en MenuButton
   gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(btn_add), "list-add");
   gtk_widget_set_tooltip_text(btn_add, "Ajouter...");
-  gtk_widget_add_css_class(btn_add, "flat");
+  gtk_widget_add_css_class(btn_add, "accent");
 
   // Création du Popover manuel (Box avec boutons)
   GtkWidget *popover = gtk_popover_new();
@@ -542,7 +549,6 @@ GtkWidget *page_get_current_library() {
   g_signal_connect(combo_genre, "changed", G_CALLBACK(on_filter_changed),
                    search);
 
-  gtk_box_append(GTK_BOX(header), label);
   gtk_box_append(GTK_BOX(header), search);
   gtk_box_append(GTK_BOX(header), combo_genre); // Add to UI
   gtk_box_append(GTK_BOX(header), btn_add);
@@ -582,9 +588,7 @@ GtkWidget *page_get_current_library() {
   // --- LISTE (DROITE) ---
   GtkWidget *right_panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
   gtk_widget_set_hexpand(right_panel, TRUE);
-  gtk_widget_set_margin_start(right_panel, 10);
-  gtk_widget_set_margin_end(right_panel, 10);
-  gtk_widget_set_margin_top(right_panel, 10);
+  gtk_widget_set_margin_top(right_panel, 6);
 
   GtkWidget *scrolled_window = gtk_scrolled_window_new();
   gtk_widget_set_vexpand(scrolled_window, TRUE);
@@ -599,7 +603,10 @@ GtkWidget *page_get_current_library() {
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_window),
                                 liste_musiques_ui);
 
-  gtk_box_append(GTK_BOX(right_panel), gtk_label_new("Mes Musiques"));
+  GtkWidget *lbl_mes = gtk_label_new("Mes musiques");
+  gtk_widget_add_css_class(lbl_mes, "section-title");
+  gtk_widget_set_halign(lbl_mes, GTK_ALIGN_START);
+  gtk_box_append(GTK_BOX(right_panel), lbl_mes);
   gtk_box_append(GTK_BOX(right_panel), scrolled_window);
 
   gtk_box_append(GTK_BOX(main_view), right_panel);
