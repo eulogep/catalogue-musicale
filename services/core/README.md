@@ -25,7 +25,15 @@ curl -s -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' 
 ```
 Sans licence reconnue, l'import part en **quarantaine** ; un admin le valide avec `POST /imports/{id}/approve`.
 
-## Tests
+## Podcasts autorisés (désactivé par défaut)
+`ROSE_PODCASTS_ENABLED=1`, puis :
+1. `POST /podcasts {"url": "https://…/feed.xml"}` : l'abonnement est **en attente** ;
+2. un admin : `POST /podcasts/{id}/decision {"status": "APPROVED", "attestation": "flux officiel publié par l'éditeur"}` ;
+3. `POST /podcasts/{id}/refresh` (une fois toutes les 15 min au plus), puis `GET /podcasts/{id}/episodes`.
+
+Rose Core ne télécharge aucun épisode : `enclosure_url` est l'adresse officielle de l'éditeur, lue directement par le client.
+
+
 ```bash
 pip install -e ".[test]" coverage && coverage run --source=rose_core -m pytest -q && coverage report
 ```

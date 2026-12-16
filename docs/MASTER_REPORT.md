@@ -110,11 +110,36 @@ Feu vert (« go ») donné par l'utilisateur le 2026-12-16. Périmètre annoncé
 | Navidrome → Rose Core (scrobbles transférés) | TESTED bout en bout : lien du jeton accepté par Navidrome v0.65.0, 1 scrobble Subsonic → 1 écoute dans `/history` et `/stats` | opt-in `ROSE_SCROBBLE=true` dans `deploy/compose.dev.yml` |
 | Statistiques (top artistes/titres, minutes, par jour), export JSON, effacement de son historique | TESTED | `GET /stats`, `GET /history/export`, `DELETE /history` |
 | beets | NOT STARTED (pas nécessaire pour l'instant : Rose Core couvre import + MusicBrainz + doublons) | — |
-| Podcasts autorisés | NOT STARTED | — |
+| Podcasts autorisés (flux RSS approuvés par un admin avec attestation ; épisodes lus à la source, jamais copiés) | TESTED avec un faux réseau ; **récupération réelle non testée** (pas de résolution DNS directe dans l'environnement cloud) | `rose_core/podcasts.py`, `tests/test_podcasts.py` (PR 3) |
 
-Mesures : 37 tests pytest OK, couverture 95 % ; pip-audit : aucune vulnérabilité connue. Coûts : 0 €.
+Mesures : 37 tests pytest OK, couverture 95 % (PR 2) ; avec les podcasts : 50 tests, couverture 94 % (PR 3) ; pip-audit : aucune vulnérabilité connue. Coûts : 0 €.
 Confidentialité : l'historique reste dans la base locale de Rose Core ; rien n'est envoyé à ListenBrainz.org ni à un fournisseur d'IA.
 
 ## Validations humaines nécessaires
 - Autoriser `musicbrainz.org` dans le réseau de l'environnement pour un test réel (facultatif).
 - Pour activer l'historique depuis l'iPhone : `ROSE_SCROBBLE=true`, profil `core`, puis coller le jeton de `POST /me/listen-token` dans Navidrome (Paramètres personnels → ListenBrainz). Amperfy envoie déjà les scrobbles à Navidrome.
+
+# Phase 3 — intelligence musicale, incrément 1 (2026-12-16) · Statut : **PARTIAL**
+
+Feu vert donné par l'utilisateur le 2026-12-16 (« t'as mon feu vert »). Premier incrément : recommandations de référence **sans IA**, mesurées avant toute approche plus lourde.
+
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Recommandations déterministes (popularité avec décroissance, co-écoute par session, hybride + redécouverte de la bibliothèque), chaque résultat avec sa raison | TESTED | `rose_core/reco.py`, `tests/test_reco.py`, `GET /recommendations` |
+| Évaluation Precision@K / Recall@K / NDCG@K (prédiction de la session suivante) | TESTED sur historique **synthétique** ; à refaire sur ton vrai historique (`GET /recommendations/evaluation`) | `tools/gen_synthetic_history.py`, `BENCHMARK_RESULTS.md` |
+| Analyse audio locale : tempo (BPM), tonalité, notation Camelot | TESTED sur 648 morceaux **synthétiques** (3 séries × 216) : tempo à ±4 % 648/648, tonalité exacte 648/648 ; **non vérifié sur de la vraie musique** | `rose_core/analysis.py`, `tools/eval_audio_analysis.py`, `POST /audio/{id}/analyze` |
+| Assistant DJ : ordre de lecture (tonalités compatibles, tempos proches), qualité de chaque transition | TESTED | `POST /dj/order` |
+| Recherche en langage naturel (CLAP), assistant local, karaoké | NOT STARTED | B18, B19 |
+
+Confidentialité : calcul local, à partir de ton seul historique ; aucun mélange entre utilisateurs, rien envoyé à un tiers.
+Tests : 61 pytest OK, couverture 94 %. Nouvelle dépendance : numpy 2.5.5 (BSD-3-Clause, pip-audit sans alerte).
+
+## Phase 3 — fournisseurs d'IA multiples (2026-12-16) · demande de l'utilisateur
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Interface commune : ChatGPT (abonnement), OpenAI, Claude, Gemini (US) ; DeepSeek, Qwen, Kimi, GLM (CN) ; Ollama (local) | TESTED avec un réseau simulé ; **aucun appel réel** (hôtes non autorisés depuis l'environnement cloud) | `rose_core/ai.py`, `tests/test_ai.py` |
+| « Sign in with ChatGPT » (OAuth + PKCE, parcours open source local, jetons chiffrés, rafraîchissement, révocation) | TESTED (simulé) ; à essayer sur ton Mac | `POST /ai/chatgpt/login`, `/auth/callback` |
+| Garde-fous : désactivé par défaut, acceptation des coûts par un admin, consentement par fournisseur, second consentement pour le profil d'écoute, audit sans contenu | TESTED | D-019 |
+
+Nouvelle dépendance : cryptography 51.0.1 (Apache-2.0/BSD, pip-audit sans alerte). Tests : 67 pytest OK, couverture 93 %.
+Points à vérifier au premier essai réel : nom exact du paramètre de retour portant le `client_id` délivré par OpenAI, et liste des modèles de ton compte. OpenAI présente « Sign in with ChatGPT » comme un aperçu.

@@ -20,10 +20,10 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B14 | Métamodèle détaillé + diagrammes (classes, ER, séquences, déploiement) dans `docs/data/` | P1 | 1 | B01 |
 | B15 | Benchmarks Navidrome sur B11 | P1 | 1 | B10, B11 | **FAIT (1 000 / 10 000)** |
 | B16 | MusicBrainz + Chromaprint + beets (déduplication) | P2 | 2 | B12 | **PARTIEL (MusicBrainz + Chromaprint + doublons faits ; beets pas retenu pour le moment)** |
-| B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique (**disponible**, Phase 2) |
+| B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique | **FAIT (mesuré sur données synthétiques)** |
 | B18 | CLAP : recherche en langage naturel, évaluée vs recherche par tags | P2 | 3 | B17 |
 | B19 | Karaoké : Demucs + WhisperX → `LigneParole` | P2 | 3 | — |
-| B20 | Assistant DJ : BPM/tonalité (librosa) + ordre Camelot | P2 | 3 | B18 |
+| B20 | Assistant DJ : BPM/tonalité (librosa) + ordre Camelot | P2 | 3 | B18 | **FAIT (numpy au lieu de librosa ; vérifié sur synthétique seulement)** |
 | B21 | Studio IA ACE-Step 1.5 isolé (mesure GPU/RAM d'abord) | P2 | 4 | matériel |
 | B22 | Skills Hermes (contrats `SKILLS_REGISTRY.md`) | P2 | 5 | B04 |
 | B23 | Audit Euloge Cloud / Contabo | P2 | 5 | accès |
@@ -33,5 +33,6 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B27 | Rose desktop ↔ Rose Core (import via l'API au lieu du scan direct) | P2 | 2 | B25 |
 | B28 | Pipeline SBOM + Trivy quand le débit Docker Hub le permet (ou via la CI) | P1 | 1 | — |
 | B29 | Historique d'écoute (ListenBrainz-compatible) + stats/export/effacement | P2 | 2 | B12 | **FAIT** |
-| B30 | Podcasts autorisés (flux RSS validés par l'utilisateur, gouvernance ADR-0003) | P2 | 2 | B12 |
+| B30 | Podcasts autorisés (flux RSS validés par l'utilisateur, gouvernance ADR-0003) | P2 | 2 | B12 | **FAIT (test réseau réel à faire)** |
 | B31 | Test MusicBrainz réel (autoriser musicbrainz.org dans l'environnement) | P2 | 2 | utilisateur |
+| B32 | Podcasts dans l'appli iPhone (aujourd'hui disponibles via l'API Rose Core seulement) | P2 | 4 | B30 |

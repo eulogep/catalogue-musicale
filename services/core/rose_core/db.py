@@ -84,6 +84,85 @@ MIGRATIONS = {
     );
     CREATE INDEX IF NOT EXISTS ix_listening_user_time ON listening_event(user_id, listened_at DESC);
     """,
+    # v6 : podcasts autorisés (flux RSS approuvés par un admin ; métadonnées seulement, pas de fichiers)
+    6: """
+    CREATE TABLE IF NOT EXISTS podcast_feed (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_id      INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      url           TEXT NOT NULL,
+      title         TEXT,
+      site_url      TEXT,
+      status        TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+      attestation   TEXT,                           -- ex. « flux officiel publié sur le site de l'éditeur »
+      decided_by    TEXT,
+      decided_at    TEXT,
+      etag          TEXT,
+      last_modified TEXT,
+      last_fetched  REAL,
+      created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE (owner_id, url)
+    );
+    CREATE TABLE IF NOT EXISTS podcast_episode (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      feed_id          INTEGER NOT NULL REFERENCES podcast_feed(id) ON DELETE CASCADE,
+      guid             TEXT NOT NULL,
+      title            TEXT NOT NULL,
+      published_at     INTEGER,
+      duration_s       INTEGER,
+      enclosure_url    TEXT NOT NULL,                -- URL officielle de l'éditeur ; jamais téléchargée par Rose Core
+      enclosure_type   TEXT,
+      enclosure_length INTEGER,
+      UNIQUE (feed_id, guid)
+    );
+    CREATE INDEX IF NOT EXISTS ix_podcast_episode_feed ON podcast_episode(feed_id, published_at DESC);
+    """,
+    # v7 : analyse audio locale (tempo, tonalité, notation Camelot) — Phase 3
+    7: """
+    CREATE TABLE IF NOT EXISTS audio_analysis (
+      audio_file_id  INTEGER PRIMARY KEY REFERENCES audio_file(id) ON DELETE CASCADE,
+      bpm            REAL NOT NULL,
+      bpm_confidence REAL NOT NULL,
+      musical_key    TEXT NOT NULL,
+      camelot        TEXT NOT NULL,
+      key_confidence REAL NOT NULL,
+      analyzer       TEXT NOT NULL,
+      analyzed_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    """,
+    # v8 : fournisseurs d'IA (activation admin, consentement par utilisateur, connexion ChatGPT chiffrée)
+    8: """
+    CREATE TABLE IF NOT EXISTS ai_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS ai_provider (
+      provider_id  TEXT PRIMARY KEY,
+      enabled      INTEGER NOT NULL DEFAULT 0,
+      accept_costs INTEGER NOT NULL DEFAULT 0,
+      changed_by   TEXT,
+      changed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS ai_consent (
+      user_id       INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      provider_id   TEXT NOT NULL,
+      share_profile INTEGER NOT NULL DEFAULT 0,      -- 1 = envoyer aussi artistes/titres préférés
+      granted_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (user_id, provider_id)
+    );
+    CREATE TABLE IF NOT EXISTS ai_oauth_pending (
+      state_sha256 TEXT PRIMARY KEY,
+      user_id      INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      nonce        TEXT NOT NULL,
+      verifier     BLOB NOT NULL,                    -- chiffré
+      created_at   REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS chatgpt_link (
+      user_id       INTEGER PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
+      client_id     TEXT NOT NULL,
+      account_sub   TEXT,
+      account_email TEXT,
+      access_token  BLOB,                            -- chiffré (ROSE_SECRETS_KEY)
+      refresh_token BLOB,                            -- chiffré
+      expires_at    REAL NOT NULL DEFAULT 0
+    );
+    """,
 }
 
 
