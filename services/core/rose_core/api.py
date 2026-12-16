@@ -39,6 +39,10 @@ class UserCreate(BaseModel):
     role: str = Field(default="member", pattern=r"^(admin|member)$")
 
 
+class DuplicateDecision(BaseModel):
+    status: str = Field(pattern=r"^(CONFIRMED|DISMISSED)$")
+
+
 class LoginRequest(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
@@ -155,5 +159,31 @@ def create_app(token: str | None = None, db_path: str | None = None,
             (*args, limit, max(0, offset))).fetchall()
         keys = ["id", "title", "artist", "album", "format", "duration_s", "license", "source"]
         return [dict(zip(keys, r)) for r in rows]
+
+    @app.get("/duplicates")
+    def duplicates(status: str = "OPEN", user: User = Depends(person)):
+        where, args = scope(user, "a.owner_id")
+        rows = conn.execute(
+            "SELECT d.file_a, d.file_b, d.score, d.status, a.title, a.artist, a.format, b.title, b.artist, b.format"
+            " FROM duplicate_candidate d JOIN audio_file a ON a.id=d.file_a JOIN audio_file b ON b.id=d.file_b"
+            f" WHERE d.status=? AND {where} ORDER BY d.score DESC LIMIT 200", (status, *args)).fetchall()
+        return [{"file_a": {"id": r[0], "title": r[4], "artist": r[5], "format": r[6]},
+                 "file_b": {"id": r[1], "title": r[7], "artist": r[8], "format": r[9]},
+                 "score": r[2], "status": r[3]} for r in rows]
+
+    @app.post("/duplicates/{file_a}/{file_b}")
+    def decide_duplicate(file_a: int, file_b: int, req: DuplicateDecision, user: User = Depends(person)):
+        a, b = sorted((file_a, file_b))
+        where, args = scope(user, "x.owner_id")
+        with lock:
+            ok = conn.execute(f"SELECT 1 FROM duplicate_candidate d JOIN audio_file x ON x.id=d.file_a"
+                              f" WHERE d.file_a=? AND d.file_b=? AND {where}", (a, b, *args)).fetchone()
+            if ok is None:
+                raise HTTPException(404, "introuvable")
+            conn.execute("UPDATE duplicate_candidate SET status=? WHERE file_a=? AND file_b=?", (req.status, a, b))
+            conn.execute("INSERT INTO audit_log(actor, action, target) VALUES (?,?,?)",
+                         (user.username, f"duplicate.{req.status.lower()}", f"{a}:{b}"))
+            conn.commit()
+        return {"file_a": a, "file_b": b, "status": req.status}
 
     return app

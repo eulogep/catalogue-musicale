@@ -16,6 +16,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import fingerprint as fpmod
 from .governance import Decision, LicenseClaim, SourceInfo, decide
 
 ALLOWED_FORMATS = {"mp3": "mp3", "flac": "flac", "ogg": "ogg", "wav": "wav", "mov,mp4,m4a,3gp,3g2,mj2": "m4a"}
@@ -143,7 +144,33 @@ def submit(db: sqlite3.Connection, settings: Settings, submitted_path: str, sour
         " license_id, owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (digest, str(rel), location, info["format"], info["duration"], size,
          t.get("title"), t.get("artist"), t.get("album"), lic_id, owner_id)).lastrowid
-    return finish(decision.value, reason, sha256=digest, audio_file_id=af_id, license_id=lic_id)
+    dups = record_fingerprint(db, dest, af_id, owner_id)
+    result = finish(decision.value, reason, sha256=digest, audio_file_id=af_id, license_id=lic_id)
+    result["possible_duplicates"] = dups
+    return result
+
+
+def record_fingerprint(db: sqlite3.Connection, path: Path, af_id: int, owner_id: int | None) -> list[dict]:
+    """Calcule l'empreinte et signale (sans bloquer) les enregistrements probablement identiques du même propriétaire."""
+    try:
+        fp, duration = fpmod.compute(path)
+    except fpmod.FingerprintError:
+        return []  # signal sans empreinte exploitable (silence, sinusoïde pure…) : pas de comparaison
+    db.execute("INSERT OR REPLACE INTO audio_fingerprint(audio_file_id, fingerprint, duration_s) VALUES (?,?,?)",
+               (af_id, fpmod.pack(fp), duration))
+    candidates = db.execute(
+        "SELECT f.audio_file_id, f.fingerprint FROM audio_fingerprint f JOIN audio_file a ON a.id=f.audio_file_id"
+        " WHERE f.audio_file_id != ? AND a.owner_id IS ? AND ABS(f.duration_s - ?) <= 10",
+        (af_id, owner_id, duration)).fetchall()
+    found = []
+    for other_id, blob in candidates:
+        score = fpmod.similarity(fp, fpmod.unpack(blob))
+        if score >= fpmod.DEFAULT_THRESHOLD:
+            a, b = sorted((af_id, other_id))
+            db.execute("INSERT OR IGNORE INTO duplicate_candidate(file_a, file_b, score) VALUES (?,?,?)", (a, b, round(score, 4)))
+            found.append({"audio_file_id": other_id, "score": round(score, 3)})
+    db.commit()
+    return found
 
 
 def approve(db: sqlite3.Connection, settings: Settings, job_id: int, actor: str, authorization_ref: str) -> dict:

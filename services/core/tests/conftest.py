@@ -22,6 +22,16 @@ def make_audio(path: Path, freq=440, title="Rose Test", fmt_args=("-c:a", "flac"
     return path
 
 
+def make_melody(path: Path, speed=2, step=3, codec=("-c:a", "flac"), start=0.0, title="Mélodie"):
+    """Signal à hauteur variable (Chromaprint ne donne pas d'empreinte sur une sinusoïde pure)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    expr = (f"0.4*sin(2*PI*(220*pow(2\\,floor(mod(t*{speed}\\,8))/12*{step}))*t)"
+            f"+0.2*sin(2*PI*(330*pow(2\\,floor(mod(t*{speed}\\,5))/12))*t)")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=22050:d=20",
+                    "-ss", str(start), "-ac", "1", *codec, "-metadata", f"title={title}", str(path)], check=True)
+    return path
+
+
 def bearer(t):
     return {"Authorization": f"Bearer {t}"}
 
@@ -36,8 +46,9 @@ def new_user(client, username, role="member"):
 
 @pytest.fixture
 def app_env(tmp_path):
-    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
-        pytest.skip("ffmpeg/ffprobe requis")
+    for tool in ("ffmpeg", "ffprobe", "fpcalc"):
+        if shutil.which(tool) is None:
+            pytest.skip(f"{tool} requis")
     inbox, store = tmp_path / "inbox", tmp_path / "store"
     inbox.mkdir(); store.mkdir()
     app = create_app(token=TOKEN, db_path=str(tmp_path / "core.db"), inbox=str(inbox), store=str(store))

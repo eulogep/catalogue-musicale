@@ -24,6 +24,24 @@ MIGRATIONS = {
     CREATE INDEX IF NOT EXISTS ix_import_job_owner ON import_job(owner_id);
     CREATE INDEX IF NOT EXISTS ix_audio_file_owner ON audio_file(owner_id, location);
     """,
+    # v3 : empreintes acoustiques et doublons probables (Phase 2)
+    3: """
+    CREATE TABLE IF NOT EXISTS audio_fingerprint (
+      audio_file_id INTEGER PRIMARY KEY REFERENCES audio_file(id) ON DELETE CASCADE,
+      algorithm     TEXT NOT NULL DEFAULT 'chromaprint',
+      fingerprint   BLOB NOT NULL,
+      duration_s    REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS duplicate_candidate (
+      file_a     INTEGER NOT NULL REFERENCES audio_file(id) ON DELETE CASCADE,
+      file_b     INTEGER NOT NULL REFERENCES audio_file(id) ON DELETE CASCADE,
+      score      REAL NOT NULL,
+      status     TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','CONFIRMED','DISMISSED')),
+      found_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (file_a, file_b),
+      CHECK (file_a < file_b)
+    );
+    """,
 }
 
 

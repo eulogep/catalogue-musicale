@@ -3,7 +3,7 @@ import sqlite3
 
 from conftest import PASSWORD, TOKEN, bearer, make_audio, new_user
 from rose_core.auth import hash_password, verify_password
-from rose_core.db import connect
+from rose_core.db import MIGRATIONS, connect
 
 
 def test_password_hash_roundtrip_and_salted():
@@ -97,6 +97,6 @@ def test_migration_from_v1_database(tmp_path):
     old.execute("INSERT INTO import_job(submitted_path, status) VALUES ('ancien.flac', 'REJECTED')")
     old.commit(); old.close()
     db = connect(p)
-    assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert db.execute("PRAGMA user_version").fetchone()[0] == max(MIGRATIONS)
     assert db.execute("SELECT submitted_path, owner_id FROM import_job").fetchone() == ("ancien.flac", None)
     connect(p)  # ré-ouverture idempotente
