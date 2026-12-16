@@ -62,6 +62,28 @@ MIGRATIONS = {
       UNIQUE (audio_file_id, recording_mbid)
     );
     """,
+    # v5 : historique d'écoute (compatible ListenBrainz) et jetons d'écoute longue durée
+    5: """
+    CREATE TABLE IF NOT EXISTS listen_token (
+      token_sha256 TEXT PRIMARY KEY,
+      user_id      INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS listening_event (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id        INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      listened_at    INTEGER NOT NULL,              -- secondes Unix (UTC)
+      artist         TEXT NOT NULL,
+      title          TEXT NOT NULL,
+      album          TEXT,
+      recording_mbid TEXT,
+      duration_ms    INTEGER,
+      client         TEXT,
+      audio_file_id  INTEGER REFERENCES audio_file(id) ON DELETE SET NULL,
+      UNIQUE (user_id, listened_at, artist, title)  -- idempotence des renvois
+    );
+    CREATE INDEX IF NOT EXISTS ix_listening_user_time ON listening_event(user_id, listened_at DESC);
+    """,
 }
 
 

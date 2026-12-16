@@ -12,7 +12,8 @@ import secrets
 import threading
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import db as dbmod
@@ -20,6 +21,7 @@ from .auth import AuthError, Authenticator, User, create_user
 from .governance import LicenseClaim
 from .importer import ImportRefused, Settings, approve, submit
 from .musicbrainz import MusicBrainzClient
+from . import history as hist
 
 
 class ImportRequest(BaseModel):
@@ -250,5 +252,70 @@ def create_app(token: str | None = None, db_path: str | None = None,
                          (user.username, f"suggestion.{req.status.lower()}", f"suggestion:{suggestion_id}"))
             conn.commit()
         return {"id": suggestion_id, "status": req.status}
+
+    # --- Historique d'écoute -------------------------------------------------------------
+    @app.post("/me/listen-token", status_code=201)
+    def create_listen_token(user: User = Depends(person)):
+        """Jeton longue durée à coller dans Navidrome (Paramètres personnels → ListenBrainz). Affiché une seule fois."""
+        with lock:
+            return {"token": hist.new_listen_token(conn, user.id)}
+
+    def lb_user(authorization: str = Header(default="")):
+        scheme, _, value = authorization.partition(" ")
+        if scheme.lower() != "token" or not value:
+            return None
+        with lock:
+            return hist.resolve_listen_token(conn, value)
+
+    @app.get("/listenbrainz/1/validate-token")
+    def lb_validate(row=Depends(lb_user)):
+        if row is None:
+            return JSONResponse({"code": 200, "message": "Token invalid.", "valid": False}, status_code=200)
+        return {"code": 200, "message": "Token valid.", "valid": True, "user_name": row[1]}
+
+    @app.post("/listenbrainz/1/submit-listens")
+    async def lb_submit(request: Request, row=Depends(lb_user)):
+        if row is None:
+            return JSONResponse({"code": 401, "error": "Invalid authorization token."}, status_code=401)
+        body = await request.body()
+        if len(body) > 1_000_000:
+            return JSONResponse({"code": 413, "error": "Payload too large."}, status_code=413)
+        try:
+            import json as _json
+            payload = _json.loads(body)
+            with lock:
+                hist.ingest(conn, row[0], payload)
+        except (ValueError, hist.ListenError) as e:
+            return JSONResponse({"code": 400, "error": str(e)}, status_code=400)
+        return {"status": "ok"}
+
+    @app.get("/history")
+    def history(limit: int = 50, offset: int = 0, user: User = Depends(person)):
+        rows = conn.execute("SELECT listened_at, artist, title, album, audio_file_id FROM listening_event WHERE user_id=?"
+                            " ORDER BY listened_at DESC LIMIT ? OFFSET ?",
+                            (user.id, max(1, min(limit, 500)), max(0, offset))).fetchall()
+        return [dict(zip(["listened_at", "artist", "title", "album", "audio_file_id"], r)) for r in rows]
+
+    @app.get("/stats")
+    def stats(days: int = 30, user: User = Depends(person)):
+        return hist.stats(conn, user.id, max(1, min(days, 3650)))
+
+    @app.get("/history/export")
+    def export_history(user: User = Depends(person)):
+        """Export complet (portabilité des données)."""
+        rows = conn.execute("SELECT listened_at, artist, title, album, recording_mbid, duration_ms, client"
+                            " FROM listening_event WHERE user_id=? ORDER BY listened_at", (user.id,)).fetchall()
+        keys = ["listened_at", "artist", "title", "album", "recording_mbid", "duration_ms", "client"]
+        return {"user": user.username, "listens": [dict(zip(keys, r)) for r in rows]}
+
+    @app.delete("/history")
+    def delete_history(user: User = Depends(person)):
+        """Effacement de l'historique de l'utilisateur (droit à l'effacement)."""
+        with lock:
+            n = conn.execute("DELETE FROM listening_event WHERE user_id=?", (user.id,)).rowcount
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, "history.delete", f"user:{user.id}", str(n)))
+            conn.commit()
+        return {"deleted": n}
 
     return app
