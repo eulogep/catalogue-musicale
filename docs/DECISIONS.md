@@ -14,3 +14,6 @@
 | 2026-12-16 | D-010 | Comptes Rose Core : scrypt (bibliothèque standard), jetons de session opaques hachés en base, rôles admin/member, isolation par propriétaire ; pas de JWT (révocation simple) | IMPLEMENTED, TESTED |
 | 2026-12-16 | D-011 | `test.mp3` / `test2.wav` conservés dans le dépôt (refus du propriétaire de les retirer ; risque R1 accepté par lui) | VERIFIED (décision humaine) |
 | 2026-12-16 | D-012 | Alerte GitGuardian sur `tests/test_auth.py` (commit 96d609b) = faux positif : chaîne de test, jamais utilisée comme vrai mot de passe. Tests corrigés pour générer leurs valeurs ; historique non réécrit | IMPLEMENTED |
+| 2026-12-16 | D-013 | Doublons : Chromaprint local (similarité ≥ 0,80, décalage ≤ 40 trames) ; aucune fusion ni suppression automatique, décision humaine | IMPLEMENTED, TESTED |
+| 2026-12-16 | D-014 | MusicBrainz désactivé par défaut (`ROSE_MB_ENABLED=1`), 1 requête/s, simples propositions à valider ; aucun envoi d'empreinte à AcoustID | IMPLEMENTED |
+| 2026-12-16 | D-015 | Historique : Rose Core expose une API compatible ListenBrainz que Navidrome utilise comme « serveur ListenBrainz » ; données locales, rien vers ListenBrainz.org ; opt-in `ROSE_SCROBBLE` avec Last.fm/Deezer/Spotify coupés | IMPLEMENTED, TESTED |

@@ -96,4 +96,25 @@ Je n'ai pas vérifié ces applications iOS sur un appareil réel.
 ## Validations humaines nécessaires
 - Provenance de `test.mp3` / `test2.wav` (toujours ouverte).
 - Accès Hermes / Contabo (toujours BLOCKED).
-- Retrait de `test.mp3` / `test2.wav` du dépôt public (proposé, en attente).
+- `test.mp3` / `test2.wav` : conservés (décision du propriétaire, D-011).
+
+# Phase 2 — enrichissement (2026-12-16) · Statut : **PARTIAL**
+
+Feu vert (« go ») donné par l'utilisateur le 2026-12-16. Périmètre annoncé : MusicBrainz, doublons par empreinte audio, historique d'écoute.
+
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Empreintes Chromaprint (`fpcalc`) + doublons entre formats, décision humaine (garder / pas un doublon) | TESTED | `rose_core/fingerprint.py`, `tests/test_fingerprint.py` |
+| Propositions de métadonnées MusicBrainz (désactivé par défaut, 1 requête/s, jamais appliqué sans validation) | TESTED hors ligne (réponses simulées) ; **appel réel non testé** (musicbrainz.org hors liste réseau de la session) | `rose_core/musicbrainz.py`, `tests/test_musicbrainz.py` |
+| Historique d'écoute compatible ListenBrainz (jeton par utilisateur, isolation) | TESTED | `rose_core/history.py`, `tests/test_history.py` |
+| Navidrome → Rose Core (scrobbles transférés) | TESTED bout en bout : lien du jeton accepté par Navidrome v0.65.0, 1 scrobble Subsonic → 1 écoute dans `/history` et `/stats` | opt-in `ROSE_SCROBBLE=true` dans `deploy/compose.dev.yml` |
+| Statistiques (top artistes/titres, minutes, par jour), export JSON, effacement de son historique | TESTED | `GET /stats`, `GET /history/export`, `DELETE /history` |
+| beets | NOT STARTED (pas nécessaire pour l'instant : Rose Core couvre import + MusicBrainz + doublons) | — |
+| Podcasts autorisés | NOT STARTED | — |
+
+Mesures : 37 tests pytest OK, couverture 95 % ; pip-audit : aucune vulnérabilité connue. Coûts : 0 €.
+Confidentialité : l'historique reste dans la base locale de Rose Core ; rien n'est envoyé à ListenBrainz.org ni à un fournisseur d'IA.
+
+## Validations humaines nécessaires
+- Autoriser `musicbrainz.org` dans le réseau de l'environnement pour un test réel (facultatif).
+- Pour activer l'historique depuis l'iPhone : `ROSE_SCROBBLE=true`, profil `core`, puis coller le jeton de `POST /me/listen-token` dans Navidrome (Paramètres personnels → ListenBrainz). Amperfy envoie déjà les scrobbles à Navidrome.

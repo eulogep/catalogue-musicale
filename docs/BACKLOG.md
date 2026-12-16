@@ -19,8 +19,8 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B13 | Test iPhone via client OpenSubsonic sur réseau local | P1 | 1 | B10 |
 | B14 | Métamodèle détaillé + diagrammes (classes, ER, séquences, déploiement) dans `docs/data/` | P1 | 1 | B01 |
 | B15 | Benchmarks Navidrome sur B11 | P1 | 1 | B10, B11 | **FAIT (1 000 / 10 000)** |
-| B16 | MusicBrainz + Chromaprint + beets (déduplication) | P2 | 2 | B12 |
-| B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique |
+| B16 | MusicBrainz + Chromaprint + beets (déduplication) | P2 | 2 | B12 | **PARTIEL (MusicBrainz + Chromaprint + doublons faits ; beets pas retenu pour le moment)** |
+| B17 | Reco baseline + métriques Precision@K/NDCG@K | P2 | 3 | historique (**disponible**, Phase 2) |
 | B18 | CLAP : recherche en langage naturel, évaluée vs recherche par tags | P2 | 3 | B17 |
 | B19 | Karaoké : Demucs + WhisperX → `LigneParole` | P2 | 3 | — |
 | B20 | Assistant DJ : BPM/tonalité (librosa) + ordre Camelot | P2 | 3 | B18 |
@@ -32,3 +32,6 @@ Priorité : P0 = bloquant, P1 = MVP, P2 = après MVP.
 | B26 | Navidrome indexe des fichiers tronqués à 10 000 titres : n'exposer à Navidrome que `library/` validé par Rose Core | P1 | 1 | B12 |
 | B27 | Rose desktop ↔ Rose Core (import via l'API au lieu du scan direct) | P2 | 2 | B25 |
 | B28 | Pipeline SBOM + Trivy quand le débit Docker Hub le permet (ou via la CI) | P1 | 1 | — |
+| B29 | Historique d'écoute (ListenBrainz-compatible) + stats/export/effacement | P2 | 2 | B12 | **FAIT** |
+| B30 | Podcasts autorisés (flux RSS validés par l'utilisateur, gouvernance ADR-0003) | P2 | 2 | B12 |
+| B31 | Test MusicBrainz réel (autoriser musicbrainz.org dans l'environnement) | P2 | 2 | utilisateur |

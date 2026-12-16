@@ -62,3 +62,12 @@ Résultat : **28/28 vérifications réussies** (1 exécution), notamment :
 
 **Non couvert (nécessite un iPhone réel)** : lecture en arrière-plan, contrôles de l'écran verrouillé, Bluetooth/AirPlay/CarPlay, coupures réseau Wi-Fi ↔ 4G, cache hors ligne de l'appli, comportement des applis tierces elles-mêmes.
 Remarque droits : Navidrome sert `download` à tout utilisateur connecté ; c'est acceptable parce que seuls les fichiers validés par Rose Core sont exposés (D-009), mais une restriction par licence n'existe pas encore côté Navidrome.
+
+## Phase 2 — Rose Core (2026-12-16)
+| Mesure | Résultat |
+|---|---|
+| Tests pytest | 37/37 OK, couverture 95 % |
+| pip-audit | Aucune vulnérabilité connue |
+| Doublons entre formats | Le même enregistrement (mélodie synthétique 20 s) en plusieurs formats est signalé comme doublon probable (test) ; un son pur sans empreinte est toléré |
+| MusicBrainz | Analyse des réponses et limite 1 req/s testées avec des réponses simulées ; **aucun appel réel** (hôte non autorisé) |
+| Navidrome v0.65.0 → Rose Core | 1 scrobble Subsonic (`/rest/scrobble`) → 1 écoute enregistrée, stats correctes (1 exécution) |
