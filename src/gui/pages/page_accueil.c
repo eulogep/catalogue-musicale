@@ -87,14 +87,9 @@ static const char *greeting(void) {
   return "Bonsoir";
 }
 
-GtkWidget *page_accueil_create() {
-  GtkWidget *scroll = gtk_scrolled_window_new();
-  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
-                                 GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-
+static GtkWidget *build_home_content(void) {
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
   rose_page_margins(box);
-  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), box);
 
   gtk_box_append(GTK_BOX(box), rose_page_header(greeting(), "Ta musique, chez toi."));
 
@@ -151,5 +146,21 @@ GtkWidget *page_accueil_create() {
     gtk_box_append(GTK_BOX(box), grid);
   }
 
+  return box;
+}
+
+// Reconstruit l'accueil à chaque affichage : chiffres et derniers ajouts à jour
+// après un import, sans redémarrer l'appli.
+static void on_home_map(GtkWidget *scroll, gpointer data) {
+  (void)data;
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), build_home_content());
+}
+
+GtkWidget *page_accueil_create() {
+  GtkWidget *scroll = gtk_scrolled_window_new();
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                 GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), build_home_content());
+  g_signal_connect(scroll, "map", G_CALLBACK(on_home_map), NULL);
   return scroll;
 }

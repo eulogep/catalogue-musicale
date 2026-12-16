@@ -17,7 +17,6 @@ static GtkWidget *btn_play = NULL;
 static GtkWidget *volume_scale = NULL;
 static guint update_timer_id = 0;
 static bool seeking = false;
-static bool paused = false;
 
 // --- Pochette : image si l'album en a une, sinon tuile colorée + initiale ---
 GtkWidget *rose_cover_new(const char *title, const char *image_path, int size) {
@@ -56,7 +55,7 @@ GtkWidget *rose_cover_new(const char *title, const char *image_path, int size) {
 static void set_play_icon(void) {
   if (!btn_play)
     return;
-  bool playing = lecteur_get_current_path() != NULL && !paused;
+  bool playing = lecteur_get_current_path() != NULL && !lecteur_est_en_pause();
   gtk_button_set_icon_name(GTK_BUTTON(btn_play),
                            playing ? "media-playback-pause-symbolic"
                                    : "media-playback-start-symbolic");
@@ -98,7 +97,6 @@ static gboolean update_progress(gpointer data) {
     g_strlcpy(last_path, current_path, sizeof(last_path));
     g_print("📊 [STATS] Nouvelle lecture détectée : %s\n", current_path);
     dao_increment_play_count_by_path(current_path);
-    paused = false;
     refresh_now_playing(current_path);
   } else if (!current_path && last_path[0]) {
     last_path[0] = '\0';
@@ -134,7 +132,6 @@ static void on_play_pause_clicked(GtkWidget *btn, gpointer data) {
   if (!lecteur_get_current_path())
     return;
   lecteur_pause();
-  paused = !paused;
   set_play_icon();
 }
 
@@ -146,7 +143,6 @@ static void on_next_clicked(GtkWidget *btn, gpointer data) {
 static void on_stop_clicked(GtkWidget *btn, gpointer data) {
   (void)btn; (void)data;
   lecteur_stop();
-  paused = false;
   refresh_now_playing(NULL);
   gtk_label_set_text(GTK_LABEL(lbl_now_playing), "Arrêté");
   set_play_icon();
@@ -188,7 +184,12 @@ static gboolean toggle_dark_mode(GtkSwitch *sw, gboolean state, gpointer data) {
 
 static void load_css(void) {
   GtkCssProvider *provider = gtk_css_provider_new();
-  gtk_css_provider_load_from_resource(provider, "/org/rose/music/style.css");
+  // Thème embarqué (build CMake) ; sinon fichier source (build gcc du README)
+  if (g_resources_get_info("/org/rose/music/style.css", G_RESOURCE_LOOKUP_FLAGS_NONE,
+                           NULL, NULL, NULL))
+    gtk_css_provider_load_from_resource(provider, "/org/rose/music/style.css");
+  else
+    gtk_css_provider_load_from_path(provider, "src/gui/style.css");
   gtk_style_context_add_provider_for_display(
       gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);

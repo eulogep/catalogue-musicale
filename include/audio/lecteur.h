@@ -35,5 +35,6 @@ void lecteur_cleanup(); // Nettoyage FIFO
 bool lecteur_chemin_valide(const char *chemin);
 // Vrai si le processus mpg123 de Rose tourne et que la FIFO est ouverte
 bool lecteur_actif(void);
+bool lecteur_est_en_pause(void);
 
 #endif
