@@ -1,0 +1,35 @@
+# Environnement de DÉVELOPPEMENT local : Navidrome seul, bibliothèque montée en lecture seule.
+# Usage : MUSIC_DIR=/chemin/vers/musique docker compose -f deploy/compose.dev.yml up -d
+# Arrêt : docker compose -f deploy/compose.dev.yml down      (JAMAIS « down -v » sur des données réelles)
+name: rose-dev
+services:
+  navidrome:
+    # v0.65.0 épinglée par digest ; NAVIDROME_IMAGE permet un miroir (ex. mirror.gcr.io/deluan/navidrome@sha256:…) (index multi-arch amd64/arm64/arm/386/riscv64)
+    image: ${NAVIDROME_IMAGE:-deluan/navidrome@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4}
+    restart: unless-stopped
+    user: "${UID_GID:-1000:1000}"
+    ports:
+      - "127.0.0.1:4533:4533"   # local uniquement ; exposer au réseau local seulement pour le test iPhone
+    environment:
+      ND_LOGLEVEL: info
+      ND_SCANNER_SCHEDULE: "0"            # pas de rescan périodique en dev (scan au démarrage)
+      ND_ENABLEINSIGHTSCOLLECTOR: "false" # aucune télémétrie externe
+      ND_LASTFM_ENABLED: "false"          # aucun service tiers par défaut
+      ND_SPOTIFY_ID: ""
+      ND_ENABLEEXTERNALSERVICES: "false"
+      ND_SESSIONTIMEOUT: "24h"
+    volumes:
+      - navidrome-data:/data
+      - ${MUSIC_DIR:?Définir MUSIC_DIR}:/music:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4533/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+volumes:
+  navidrome-data:
