@@ -231,6 +231,20 @@ static void ajouter_genre_combo(int id, const char *nom, void *user_data) {
 
 // Forward declaration
 static void on_search_changed(GtkSearchEntry *entry, gpointer user_data);
+static GtkWidget *library_search_entry = NULL;
+
+// Lance une recherche dans la bibliothèque depuis une autre page (ex. Accueil)
+void page_library_search(const char *text) {
+  if (!library_search_entry)
+    return;
+  if (stack_library)
+    gtk_stack_set_visible_child_name(GTK_STACK(stack_library), "main_view");
+  gtk_editable_set_text(GTK_EDITABLE(library_search_entry), text ? text : "");
+  // Filtre immédiat (sans attendre le délai de frappe du GtkSearchEntry)
+  on_search_changed(GTK_SEARCH_ENTRY(library_search_entry), NULL);
+  gtk_widget_grab_focus(library_search_entry);
+  gtk_editable_set_position(GTK_EDITABLE(library_search_entry), -1);
+}
 
 static void on_filter_changed(GtkComboBox *combo, gpointer user_data) {
   GtkSearchEntry *search = GTK_SEARCH_ENTRY(user_data);
@@ -528,6 +542,7 @@ GtkWidget *page_get_current_library() {
   // CONNEXION RECHERCHE
   g_signal_connect(search, "search-changed", G_CALLBACK(on_search_changed),
                    NULL);
+  library_search_entry = search;
 
   // --- FILTRE GENRE --- (NOUVEAU)
   // On utilise un ComboBoxText pour avoir ID et Nom

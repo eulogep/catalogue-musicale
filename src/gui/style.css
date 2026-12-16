@@ -84,7 +84,7 @@ window.rose spinbutton {
   box-shadow: none;
 }
 window.rose entry:focus-within,
-window.rose searchentry:focus-within { border-color: @rose_accent; }
+window.rose searchentry:focus-within { border-color: @rose_accent; outline-color: alpha(@rose_accent, 0.4); }
 window.rose entry text placeholder,
 window.rose searchentry text placeholder { color: @rose_muted; }
 
@@ -262,7 +262,7 @@ window.rose.papier popover contents {
 }
 window.rose.papier .stat-card, window.rose.papier .card { border-radius: 10px; }
 window.rose.papier .cover { border-radius: 10px; }
-window.rose.papier entry:focus-within, window.rose.papier searchentry:focus-within { border-color: #c2415d; }
+window.rose.papier entry:focus-within, window.rose.papier searchentry:focus-within { border-color: #c2415d; outline-color: alpha(#c2415d, 0.4); }
 window.rose.papier button:hover { background-color: #e9dfd5; }
 window.rose.papier button.flat, window.rose.papier button.icon-button { background-color: transparent; border-color: transparent; color: #7c6f67; }
 window.rose.papier button.flat:hover, window.rose.papier button.icon-button:hover { background-color: #efe5dc; color: #231d1a; }
@@ -307,7 +307,7 @@ window.rose.graphite popover contents {
 }
 window.rose.graphite .stat-card, window.rose.graphite .card { border-radius: 4px; }
 window.rose.graphite .cover { border-radius: 4px; }
-window.rose.graphite entry:focus-within, window.rose.graphite searchentry:focus-within { border-color: #3ccfb4; }
+window.rose.graphite entry:focus-within, window.rose.graphite searchentry:focus-within { border-color: #3ccfb4; outline-color: alpha(#3ccfb4, 0.4); }
 window.rose.graphite button:hover { background-color: #2e3238; }
 window.rose.graphite button.flat, window.rose.graphite button.icon-button { background-color: transparent; border-color: transparent; color: #8b919a; }
 window.rose.graphite button.flat:hover, window.rose.graphite button.icon-button:hover { background-color: #2a2d33; color: #eceef1; }

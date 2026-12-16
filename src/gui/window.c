@@ -294,6 +294,22 @@ static void on_nav_selected(GtkListBox *box, GtkListBoxRow *row, gpointer stack)
     gtk_stack_set_visible_child_name(GTK_STACK(stack), name);
 }
 
+static GtkWidget *nav_list = NULL;
+
+void rose_navigate(const char *page) {
+  if (!nav_list || !page)
+    return;
+  for (int i = 0;; i++) {
+    GtkListBoxRow *r = gtk_list_box_get_row_at_index(GTK_LIST_BOX(nav_list), i);
+    if (!r)
+      break;
+    if (g_strcmp0(g_object_get_data(G_OBJECT(r), "page"), page) == 0) {
+      gtk_list_box_select_row(GTK_LIST_BOX(nav_list), r); // déclenche on_nav_selected
+      break;
+    }
+  }
+}
+
 static void add_nav_row(GtkWidget *list, const char *icon, const char *label,
                         const char *page) {
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
@@ -325,6 +341,7 @@ static GtkWidget *build_sidebar(GtkWidget *stack) {
   gtk_box_append(GTK_BOX(side), brand);
 
   GtkWidget *nav = gtk_list_box_new();
+  nav_list = nav;
   gtk_list_box_set_selection_mode(GTK_LIST_BOX(nav), GTK_SELECTION_BROWSE);
   add_nav_row(nav, "user-home-symbolic", "Accueil", "home");
   add_nav_row(nav, "folder-music-symbolic", "Bibliothèque", "library");
