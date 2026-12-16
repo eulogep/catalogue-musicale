@@ -43,3 +43,23 @@ target_include_directories(music_catalog PUBLIC
         ${SNDFILE_INCLUDE_DIRS}
 )
 
+# --- Tests automatisés (CTest) ---
+enable_testing()
+
+add_executable(test_lecteur tests/test_lecteur.c src/audio/lecteur.c)
+target_include_directories(test_lecteur PRIVATE ${MPG123_INCLUDE_DIRS})
+target_link_libraries(test_lecteur ${MPG123_LIBRARIES} m)
+add_test(NAME lecteur COMMAND test_lecteur)
+
+add_executable(test_metadata tests/test_metadata.c src/metadata.c)
+target_include_directories(test_metadata PRIVATE ${MPG123_INCLUDE_DIRS} ${SNDFILE_INCLUDE_DIRS})
+target_link_libraries(test_metadata ${MPG123_LIBRARIES} ${SNDFILE_LIBRARIES})
+add_test(NAME metadata_tags COMMAND test_metadata ${CMAKE_SOURCE_DIR}/tests/fixtures/sine_tagged.wav)
+set_tests_properties(metadata_tags PROPERTIES PASS_REGULAR_EXPRESSION "Rose Fixture")
+
+file(GLOB DATABASE_SOURCES "src/database/*.c")
+add_executable(test_scan tests/test_scan.c src/files.c src/metadata.c ${DATABASE_SOURCES})
+target_include_directories(test_scan PRIVATE ${MPG123_INCLUDE_DIRS} ${SNDFILE_INCLUDE_DIRS} ${SQLITE3_INCLUDE_DIRS})
+target_link_libraries(test_scan ${MPG123_LIBRARIES} ${SNDFILE_LIBRARIES} ${SQLITE3_LIBRARIES})
+add_test(NAME scan_dossier COMMAND test_scan ${CMAKE_SOURCE_DIR}/tests/fixtures)
+set_tests_properties(scan_dossier PROPERTIES PASS_REGULAR_EXPRESSION "Rose Fixture")

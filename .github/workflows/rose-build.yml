@@ -14,21 +14,21 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake pkg-config libgtk-4-dev libsqlite3-dev libmpg123-dev libsndfile1-dev xvfb
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libgtk-4-dev libsqlite3-dev libmpg123-dev libsndfile1-dev xvfb mpg123
       - name: Build (CMake)
         run: |
           cmake -S . -B build
           cmake --build build -j"$(nproc)"
-      - name: Metadata test
-        run: |
-          gcc tests/test_metadata.c src/metadata.c -Iinclude -lmpg123 -lsndfile -o build/test_metadata
-          ./build/test_metadata test_tags.wav | tee meta.txt
-          grep -q "Mon Super Test" meta.txt
+      - name: Tests (CTest)
+        env:
+          ROSE_TEST_MPG123: "1"
+          ROSE_MPG123_OUTPUT: dummy
+        run: ctest --test-dir build --output-on-failure --timeout 60
       - name: Smoke test (starts without crash for 10 s)
         run: |
           cd "$RUNNER_TEMP"
           set +e
-          timeout 10 xvfb-run -a "$GITHUB_WORKSPACE/build/music_catalog" > run.log 2>&1
+          ROSE_MPG123_OUTPUT=dummy timeout 10 xvfb-run -a "$GITHUB_WORKSPACE/build/music_catalog" > run.log 2>&1
           rc=$?
           set -e
           cat run.log
