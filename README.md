@@ -1,156 +1,242 @@
-# 🎵 Music Catalog - Technical Challenge
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Rose : ta musique, chez toi" width="100%">
+</p>
 
-Welcome to **Rose**, our music catalog management application developed as part of our technical challenge.
+<p align="center">
+  <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/rose-build.yml"><img alt="Build" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/rose-build.yml/badge.svg"></a>
+  <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/core.yml"><img alt="Rose Core" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/core.yml/badge.svg"></a>
+  <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/security.yml"><img alt="Sécurité" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/security.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Licence GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-ff5c8a"></a>
+  <img alt="C · GTK 4 · SQLite" src="https://img.shields.io/badge/C-GTK%204%20%C2%B7%20SQLite-2a222e">
+</p>
 
-## 👥 Authors
-*   **Helle Carmelle**
-*   **Rivrin Clement**
+<p align="center">
+  <b>Rose</b> est un lecteur et une bibliothèque musicale <b>libres</b>, pensés pour <b>ta</b> collection :<br>
+  tes fichiers, ta base de données, ton serveur. Pas de pub, pas de pistage, pas d'abonnement.
+</p>
 
-## 🚀 The Project
-This project is a desktop application developed in **C** using **GTK 4**. It allows users to manage their local music library with a modern and fluid interface for importing, organizing, and listening to music.
+<p align="center">
+  <a href="#-démarrer-en-2-minutes">Démarrer</a> ·
+  <a href="#-ce-que-fait-rose">Fonctionnalités</a> ·
+  <a href="#-trois-ambiances">Thèmes</a> ·
+  <a href="#-sur-ton-iphone">iPhone</a> ·
+  <a href="#-architecture">Architecture</a> ·
+  <a href="#-feuille-de-route">Feuille de route</a>
+</p>
 
-### Key Features
-*   **Music Library**: Comprehensive view of songs, albums, and artists.
-*   **Smart Import**: Import audio files (MP3, WAV, FLAC, OGG) with automatic metadata extraction (Title, Artist, Year, Genre).
-*   **Database**: Robust data persistence using SQLite (relational management of Artists / Albums / Genres).
-*   **Playlists**: Create and manage playlists, shuffle play support.
-*   **Audio Player**: Integrated player with playback controls (Play, Pause, Next, Previous) and progress bar.
-*   **Lyrics**: Support for attaching lyrics files linked to music tracks.
-*   **Folder Scanner**: Recursive directory scanning to automatically import entire music collections.
+<br>
 
-## 🛠️ Tech Stack
-*   **Language**: C
-*   **GUI Framework**: GTK 4
-*   **Database**: SQLite 3
-*   **Audio & Metadata**: `libmpg123`, `libsndfile`
-*   **Build System**: GCC / Makefile (or manual command)
-
-## 📦 Installation & Usage
-
-### Prerequisites (Linux)
-Ensure you have the necessary dependencies installed:
-```bash
-sudo apt install libgtk-4-dev libsqlite3-dev libmpg123-dev libsndfile1-dev
-```
-
-### Build
-Run the following command at the project root to compile:
-```bash
-gcc src/main.c src/files.c src/metadata.c src/database/*.c src/audio/lecteur.c src/utils.c src/services/*.c src/models/*.c src/app_context.c src/gui/window.c src/gui/pages/*.c src/gui/pages/library/*.c src/gui/dialogs/*.c -o bin/app_interface -Iinclude $(pkg-config --cflags --libs gtk4) -lsndfile -lmpg123 -lsqlite3 -Wall
-```
-
-### Run
-Launch the application:
-```bash
-./bin/app_interface
-```
-
-## 🏗️ Architecture
-
-The project follows a **modular MVC-inspired architecture** with clear separation of concerns:
-
-### Directory Structure
-```
-catalog_musicale-clement/
-├── src/
-│   ├── gui/              # User Interface Layer
-│   │   ├── window.c      # Main window
-│   │   ├── pages/        # Application pages
-│   │   └── dialogs/      # Modal dialogs
-│   ├── database/         # Data Access Layer (DAO)
-│   │   ├── db_manager.c  # Database initialization
-│   │   ├── dao_musique.c # Music operations
-│   │   ├── dao_playlist.c
-│   │   ├── dao_genre.c
-│   │   └── dao_paroles.c
-│   ├── audio/            # Audio Engine
-│   │   └── lecteur.c     # Playback control
-│   ├── services/         # Business Logic
-│   │   └── metadata.c    # Metadata extraction
-│   └── models/           # Data Models
-├── include/              # Header files
-└── shema.sql            # Database schema
-```
-
-### Key Components
-*   **GUI Layer**: GTK 4-based interface with responsive design
-*   **DAO Layer**: Clean abstraction for database operations
-*   **Audio Engine**: Manages playback queue, shuffle, and controls
-*   **Metadata Service**: Extracts ID3 tags and audio properties
-
-## 🎯 Technical Highlights
-
-### Database Design
-- **Normalized schema** with proper foreign key constraints
-- **Relational integrity** between Artists, Albums, Genres, and Music
-- **Linked-list structure** for synchronized lyrics lines
-- **Duplicate detection** to prevent re-importing the same files
-
-### Audio Processing
-- **Multi-format support**: MP3 (via mpg123), WAV/FLAC/OGG (via libsndfile)
-- **Automatic metadata extraction** from ID3v2 tags
-- **Queue management** with shuffle and sequential playback
-
-### User Experience
-- **Modern GTK 4 interface** with native look and feel
-- **Responsive design** with scrollable lists and search
-- **Modal dialogs** for focused user interactions
-- **Real-time updates** when adding music or creating playlists
-
-## 📋 Features Roadmap
-
-### ✅ Implemented
-- [x] Music library browsing
-- [x] Playlist creation and management
-- [x] Audio playback with controls
-- [x] Metadata extraction and editing
-- [x] Genre categorization
-- [x] Lyrics support
-- [x] Folder scanning
-
-### 🔜 Future Enhancements
-- [ ] Album artwork display
-- [ ] Advanced search and filtering
-- [ ] Equalizer and audio effects
-- [ ] Export playlists (M3U/PLS)
-- [ ] Music statistics and analytics
-- [ ] Dark mode theme
-
-## 🧪 Testing
-
-The application has been tested with:
-- Various audio formats (MP3, WAV, FLAC, OGG)
-- Large music libraries (1000+ tracks)
-- Different metadata encodings
-- Playlist operations (create, delete, shuffle)
-
-## 📝 Database Schema
-
-The application uses a relational SQLite database with the following main tables:
-- `Artiste`: Artist information
-- `Album`: Album metadata
-- `Genre`: Music genres
-- `Musique`: Individual tracks with foreign keys
-- `Playlist`: User-created playlists
-- `MaillonPlaylist`: Playlist-track associations
-- `Paroles`: Lyrics metadata
-- `LigneParole`: Individual lyric lines (linked list)
-
-## 🤝 Contributing
-
-This project was developed as part of a technical challenge. For questions or suggestions, please contact the authors.
-
-## 📄 License
-
-Copyright (C) 2026 Euloge Mabiala.
-
-This program is free software: you can redistribute it and/or modify it under the terms of the
-GNU General Public License as published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version. See [LICENSE](LICENSE).
-
-Third-party components keep their own licences (see `docs/MUSIC_TOOLS_REGISTRY.json`).
-Audio content is **not** covered by this licence: see `docs/SOURCE_REGISTRY.md`.
+<p align="center">
+  <img src="docs/assets/hero.png" alt="L'interface de Rose : accueil et bibliothèque, thème Rose Nuit" width="92%">
+</p>
 
 ---
 
-**Challenge Submission** | Developed with ❤️ using C and GTK 4
+## ✨ Ce que fait Rose
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎧 Écouter
+- Lecteur intégré : lecture, pause, précédent, suivant, aléatoire, recherche dans le titre
+- Barre de lecture avec pochette, titre et artiste du morceau en cours
+- Égaliseur 10 bandes
+- Formats **MP3**, **WAV**, **FLAC**, **OGG**
+
+</td>
+<td width="50%" valign="top">
+
+### 📚 Organiser
+- Import de fichiers ou de dossiers entiers, avec lecture des tags (titre, artiste, album, année, genre)
+- Bibliothèque SQLite : artistes, albums, genres, playlists, paroles
+- Recherche instantanée depuis l'accueil ou la bibliothèque
+- Détection des doublons
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 📊 Comprendre
+- Accueil avec tes chiffres clés et tes derniers ajouts
+- Top des titres les plus écoutés, écoutes récentes
+- Historique compatible ListenBrainz, exportable et effaçable
+- Tempo, tonalité et ordre de lecture « DJ » (roue Camelot), calculés en local
+
+</td>
+<td valign="top">
+
+### 🔒 Rester maître
+- Tout reste chez toi : fichiers, base et réglages
+- **Rose Core** vérifie les droits avant qu'un titre n'entre dans la bibliothèque partagée
+- Comptes séparés, données isolées par utilisateur
+- Fonctions en ligne (MusicBrainz, IA, podcasts) **désactivées par défaut**
+
+</td>
+</tr>
+</table>
+
+> [!NOTE]
+> Rose ne télécharge pas de musique depuis des plateformes de streaming, et n'en téléchargera jamais.
+> Tu y mets ce que tu possèdes ou ce que tu as le droit d'écouter (voir [`docs/SOURCE_REGISTRY.md`](docs/SOURCE_REGISTRY.md)).
+
+---
+
+## 🎨 Trois ambiances
+
+<p align="center">
+  <img src="docs/assets/themes.png" alt="Les trois thèmes : Rose Nuit, Papier & Encre, Studio Graphite" width="100%">
+</p>
+
+<p align="center">
+  <b>Rose Nuit</b> (par défaut) · <b>Papier & Encre</b> · <b>Studio Graphite</b>
+</p>
+
+Pour changer de thème, clique sur le bouton **Thème** en bas de la barre latérale, ou va dans **Paramètres**.
+Rose retient ton choix pour la prochaine fois.
+
+---
+
+## 🚀 Démarrer en 2 minutes
+
+### 1. Dépendances (Debian / Ubuntu)
+
+```bash
+sudo apt install build-essential cmake pkg-config \
+  libgtk-4-dev libsqlite3-dev libmpg123-dev libsndfile1-dev mpg123
+```
+
+### 2. Compiler
+
+```bash
+git clone https://github.com/eulogep/catalogue-musicale.git
+cd catalogue-musicale
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+### 3. Lancer
+
+```bash
+./build/music_catalog
+```
+
+La bibliothèque est créée dans `music.db`, dans le dossier d'où tu lances l'appli.
+Pour ajouter ta musique : **Bibliothèque → + → Importer musique**.
+
+<details>
+<summary><b>Lancer les tests</b></summary>
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+</details>
+
+<details>
+<summary><b>Options utiles</b></summary>
+
+| Variable | Effet |
+| --- | --- |
+| `ROSE_THEME=nuit\|papier\|graphite` | Impose un thème au démarrage |
+| `ROSE_START_PAGE=home\|library\|stats\|equalizer\|creator\|settings` | Page ouverte au démarrage |
+
+Le thème choisi est enregistré dans `~/.config/rose/settings.ini`.
+
+</details>
+
+---
+
+## 📱 Sur ton iPhone
+
+Rose s'appuie sur **[Navidrome](https://www.navidrome.org/)**, un serveur musical libre compatible avec le protocole OpenSubsonic.
+Tu installes Navidrome chez toi, puis une appli iPhone compatible (testé avec **Amperfy**) lit ta bibliothèque à distance.
+
+```bash
+export MUSIC_DIR=~/rose/store/library
+docker compose -f deploy/compose.dev.yml up -d
+# puis ouvre http://127.0.0.1:4533 et crée ton compte
+```
+
+Le service **Rose Core** (FastAPI) vérifie les droits et range les morceaux avant que Navidrome ne les serve.
+Tout est expliqué dans [`services/core/README.md`](services/core/README.md).
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Ordinateur["💻 Ton ordinateur"]
+        A["Rose desktop<br/>C · GTK 4"] --> B[("SQLite<br/>music.db")]
+        A --> C["Lecteur<br/>mpg123 · libsndfile"]
+    end
+    subgraph Serveur["🏠 Ton serveur"]
+        D["Rose Core<br/>FastAPI"] --> E[("Bibliothèque<br/>validée")]
+        E --> F["Navidrome<br/>OpenSubsonic"]
+    end
+    F --> G["📱 iPhone<br/>Amperfy"]
+    H["📥 Dépôt de fichiers"] --> D
+```
+
+<details>
+<summary><b>Organisation du code</b></summary>
+
+```
+catalogue-musicale/
+├── src/
+│   ├── gui/            Interface GTK 4 (fenêtre, pages, dialogues, thème CSS)
+│   ├── audio/          Lecteur (file de lecture, aléatoire, égaliseur)
+│   ├── database/       Accès aux données (artistes, albums, playlists, paroles)
+│   ├── services/       Métadonnées et logique métier
+│   └── models/         Modèles de données
+├── include/            En-têtes C
+├── services/core/      Rose Core (FastAPI) : droits, imports, historique, recommandations
+├── deploy/             Docker Compose (Navidrome + Rose Core)
+├── tests/              Tests C (CTest) et jeux de test
+├── tools/              Données synthétiques, bancs d'essai
+└── docs/               Décisions, audits, feuille de route, design
+```
+
+</details>
+
+Les choix techniques sont expliqués dans [`docs/adr/`](docs/adr), et l'état du projet dans [`docs/MASTER_REPORT.md`](docs/MASTER_REPORT.md).
+
+---
+
+## 🗺️ Feuille de route
+
+- [x] Bibliothèque, playlists, paroles, import de dossiers
+- [x] Lecteur avec aléatoire et égaliseur 10 bandes
+- [x] Nouvelle interface et trois thèmes
+- [x] Recherche depuis l'accueil
+- [x] Navidrome + iPhone (OpenSubsonic)
+- [x] Rose Core : droits, comptes, historique, doublons, recommandations
+- [x] Tempo, tonalité et ordre « DJ »
+- [ ] Recherche en langage naturel (« quelque chose de calme pour travailler »)
+- [ ] Assistant local (Ollama)
+- [ ] Mode karaoké
+
+---
+
+## 🤝 Contribuer
+
+Les contributions sont les bienvenues : un bug, une idée ou une amélioration, ouvre une *issue* ou une *pull request*.
+Avant de proposer du code, lance les tests (`ctest --test-dir build`). Le code C suit le style déjà présent dans `src/`.
+
+## 👥 Auteurs
+
+- **Euloge Mabiala**
+- **Helle Carmelle**
+- **Rivrin Clement**
+
+## 📄 Licence
+
+Copyright © 2026 Euloge Mabiala.
+
+Rose est un logiciel libre sous licence **[GNU GPL v3 ou ultérieure](LICENSE)** : tu peux l'utiliser, l'étudier, le modifier et le partager.
+Les composants tiers gardent leur propre licence (voir [`docs/MUSIC_TOOLS_REGISTRY.json`](docs/MUSIC_TOOLS_REGISTRY.json)).
+Les contenus audio ne sont **pas** couverts par cette licence (voir [`docs/SOURCE_REGISTRY.md`](docs/SOURCE_REGISTRY.md)).
+
+<p align="center"><br><img src="docs/assets/logo.svg" width="56" alt=""><br><sub>Fait avec ❤️ en C et GTK 4</sub></p>

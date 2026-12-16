@@ -35,6 +35,8 @@ add_custom_command(
                 --sourcedir=${CMAKE_SOURCE_DIR}/src/gui --generate-source
                 ${ROSE_GRESOURCE_XML}
         DEPENDS ${ROSE_GRESOURCE_XML} ${CMAKE_SOURCE_DIR}/src/gui/style.css
+                ${CMAKE_SOURCE_DIR}/src/gui/logo-mark.svg
+                ${CMAKE_SOURCE_DIR}/src/gui/icons/hicolor/scalable/apps/rose.svg
         COMMENT "Compilation des ressources de l'interface (thème Rose)"
 )
 

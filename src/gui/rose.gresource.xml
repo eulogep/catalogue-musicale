@@ -2,5 +2,7 @@
 <gresources>
   <gresource prefix="/org/rose/music">
     <file>style.css</file>
+    <file preprocess="xml-stripblanks">logo-mark.svg</file>
+    <file preprocess="xml-stripblanks">icons/hicolor/scalable/apps/rose.svg</file>
   </gresource>
 </gresources>

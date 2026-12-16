@@ -87,6 +87,18 @@ static const char *greeting(void) {
   return "Bonsoir";
 }
 
+// Entrée dans la recherche de l'accueil : ouvre la Bibliothèque filtrée
+static void on_home_search_activate(GtkSearchEntry *entry, gpointer data) {
+  (void)data;
+  const char *text = gtk_editable_get_text(GTK_EDITABLE(entry));
+  if (!text || !*text)
+    return;
+  char *query = g_strdup(text);
+  rose_navigate("library");
+  page_library_search(query);
+  g_free(query);
+}
+
 static GtkWidget *build_home_content(void) {
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
   rose_page_margins(box);
@@ -95,7 +107,8 @@ static GtkWidget *build_home_content(void) {
 
   GtkWidget *search = gtk_search_entry_new();
   g_object_set(search, "placeholder-text",
-               "Rechercher un titre, un artiste, un album…", NULL);
+               "Rechercher un titre, un artiste, un album… (Entrée)", NULL);
+  g_signal_connect(search, "activate", G_CALLBACK(on_home_search_activate), NULL);
   gtk_widget_set_size_request(search, 520, -1);
   gtk_widget_set_halign(search, GTK_ALIGN_START);
   gtk_box_append(GTK_BOX(box), search);
