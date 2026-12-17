@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import db as dbmod
@@ -26,6 +26,8 @@ from . import podcasts as pod
 from . import reco
 from . import analysis as ana
 from . import ai
+from . import search as srch
+from . import karaoke as kara
 from .secretbox import SecretBox, SecretsUnavailable
 
 
@@ -86,6 +88,23 @@ class ChatRequest(BaseModel):
     share_profile: bool = False
 
 
+class SearchRequest(BaseModel):
+    q: str = Field(min_length=1, max_length=300)
+    limit: int = Field(default=20, ge=1, le=100)
+
+
+class AssistantRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    provider: str = Field(default="ollama", max_length=32)
+    model: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9._:/@-]+$")
+    size: int = Field(default=12, ge=3, le=40)
+    dj_order: bool = True
+
+
+class KaraokeRequest(BaseModel):
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2}$")
+
+
 class LoginRequest(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
@@ -95,7 +114,8 @@ def create_app(token: str | None = None, db_path: str | None = None,
                inbox: str | None = None, store: str | None = None,
                musicbrainz: MusicBrainzClient | None = None, podcasts_enabled: bool | None = None,
                podcast_transport=None, podcast_resolve=None, podcast_min_interval_s: int | None = None,
-               ai_transport=None, secrets_key: str | None = None) -> FastAPI:
+               ai_transport=None, secrets_key: str | None = None, embedder=None, karaoke_runner=None,
+               karaoke_sync: bool = False) -> FastAPI:
     token = token or os.environ.get("ROSE_CORE_TOKEN")
     if not token or len(token) < 24:
         raise RuntimeError("ROSE_CORE_TOKEN manquant ou trop court (24 caractères minimum)")
@@ -638,5 +658,180 @@ def create_app(token: str | None = None, db_path: str | None = None,
         note = None if confirmed else ("Jetons effacés dans Rose, mais la révocation chez OpenAI n'est pas confirmée : "
                                        "retire Rose dans ChatGPT (Réglages → Sécurité et connexion → Sign in with ChatGPT).")
         return {"connected": False, "revoked_at_openai": confirmed, "note": note}
+
+    # --- Recherche en langage naturel (Phase 3) --------------------------------------------
+    clap = {"embedder": embedder, "tried": embedder is not None}
+
+    def get_embedder():
+        if not clap["tried"]:
+            clap["tried"] = True
+            try:
+                clap["embedder"] = srch.load_embedder()
+            except Exception:  # transformers/torch absents ou modèle indisponible : on reste sur les règles
+                clap["embedder"] = None
+        return clap["embedder"]
+
+    def own_audio(audio_id: int, user: User):
+        where, args = scope(user)
+        row = conn.execute(f"SELECT stored_path, location FROM audio_file WHERE id=? AND {where}",
+                           (audio_id, *args)).fetchone()
+        if row is None:
+            raise HTTPException(404, "introuvable")
+        return row
+
+    @app.post("/search")
+    def nl_search(req: SearchRequest, user: User = Depends(person)):
+        with lock:
+            return srch.search(conn, None if user.role == "admin" else user.id, req.q, req.limit, get_embedder())
+
+    @app.post("/audio/{audio_id}/embed")
+    def embed_audio(audio_id: int, user: User = Depends(person)):
+        stored, _ = own_audio(audio_id, user)
+        emb = get_embedder()
+        if emb is None:
+            raise HTTPException(409, "CLAP non installé ou désactivé (ROSE_CLAP_ENABLED=1, voir docs/INSTALL_MAC_IA.md)")
+        try:
+            vec = emb.audio(settings.store / stored)
+        except ana.AnalysisError as e:
+            raise HTTPException(422, str(e)) from e
+        with lock:
+            srch.store_embedding(conn, audio_id, vec, emb.name)
+        return {"audio_file_id": audio_id, "model": emb.name, "dim": int(len(vec))}
+
+    # --- Assistant musical (Ollama local par défaut) ------------------------------------------
+    @app.post("/assistant/playlist")
+    def assistant_playlist(req: AssistantRequest, user: User = Depends(person)):
+        """L'assistant choisit dans TA bibliothèque (candidats pré-filtrés en local) ; il ne peut rien inventer."""
+        p = provider(req.provider)
+        usable(p, user)
+        if p.origin != "local" and not ai.consent_of(conn, user.id, p.id)["share_profile"]:
+            raise HTTPException(403, f"envoyer des titres de ta bibliothèque à {p.label} demande l'accord "
+                                     "« share_profile » (ou utilise Ollama, en local)")
+        model = req.model or os.environ.get(f"ROSE_AI_MODEL_{p.id.upper()}", "").strip()
+        if not model:
+            raise HTTPException(400, f"choisis un modèle (GET /ai/providers/{p.id}/models)")
+        with lock:
+            found = srch.search(conn, user.id, req.message, 60, get_embedder())["results"]
+            if len(found) < req.size:
+                seen = {r["id"] for r in found}
+                recs = [r for r in reco.for_user(conn, user.id, 60) if r.audio_file_id and r.audio_file_id not in seen]
+                rows = conn.execute("SELECT f.id, f.title, f.artist, x.bpm, x.musical_key FROM audio_file f LEFT JOIN"
+                                    " audio_analysis x ON x.audio_file_id=f.id WHERE f.owner_id=? AND f.location='library'"
+                                    " ORDER BY f.id LIMIT 200", (user.id,)).fetchall()
+                by_id = {r[0]: r for r in rows}
+                extra = [by_id[r.audio_file_id] for r in recs if r.audio_file_id in by_id]
+                extra += [r for r in rows if r[0] not in seen and r not in extra]
+                found += [{"id": r[0], "title": r[1], "artist": r[2], "bpm": r[3], "key": r[4]} for r in extra]
+        candidates = {c["id"]: c for c in found[:80]}
+        if not candidates:
+            raise HTTPException(409, "ta bibliothèque est vide")
+        listing = "\n".join(f"{c['id']}\t{c.get('artist') or '?'}\t{c.get('title') or '?'}\t"
+                             f"{c.get('bpm') or ''}\t{c.get('key') or ''}" for c in candidates.values())
+        system = (ai.SYSTEM_PROMPT + "\nTu composes une playlist UNIQUEMENT avec les titres listés (id, artiste, titre, BPM,"
+                  " tonalité). Réponds seulement en JSON : {\"title\": \"…\", \"ids\": [id, …], \"explanation\": \"…\"}.")
+        prompt = f"Demande : {req.message}\nNombre de titres : {req.size}\nTitres disponibles :\n{listing}"
+        try:
+            raw = ai.complete(p, model, system, prompt, ai_net, bearer_for(p, user))
+        except ai.AIRefused as e:
+            raise HTTPException(409, str(e)) from e
+        except ai.AIError as e:
+            raise HTTPException(502, str(e)) from e
+        import json as _json, re as _re
+        m = _re.search(r"\{.*\}", raw, _re.S)
+        try:
+            data = _json.loads(m.group(0)) if m else {}
+        except ValueError:
+            data = {}
+        ids = []
+        for i in data.get("ids", []) if isinstance(data.get("ids"), list) else []:
+            if isinstance(i, int) and i in candidates and i not in ids:
+                ids.append(i)
+        ignored = len(data.get("ids", []) or []) - len(ids) if isinstance(data.get("ids"), list) else 0
+        if not ids:
+            raise HTTPException(502, "l'assistant n'a proposé aucun titre de ta bibliothèque ; reformule ou change de modèle")
+        tracks = [candidates[i] for i in ids[: req.size]]
+        if req.dj_order:
+            with lock:
+                analysed = {r[0]: r for r in conn.execute(
+                    f"SELECT audio_file_id, bpm, camelot FROM audio_analysis WHERE audio_file_id IN"
+                    f" ({','.join('?' * len(tracks))})", [t["id"] for t in tracks]).fetchall()}
+            if len(analysed) == len(tracks) and len(tracks) > 1:
+                ordered = ana.dj_order([{"id": t["id"], "bpm": analysed[t["id"]][1], "camelot": analysed[t["id"]][2]}
+                                        for t in tracks], tracks[0]["id"])
+                tracks = [candidates[o["id"]] for o in ordered]
+        with lock:
+            conn.execute("INSERT INTO audit_log(actor, action, target, detail) VALUES (?,?,?,?)",
+                         (user.username, "assistant.playlist", f"ai:{p.id}",
+                          f"model={model} candidates={len(candidates)} chosen={len(tracks)} ignored={ignored}"))
+            conn.commit()
+        return {"title": str(data.get("title") or "Playlist Rose")[:120],
+                "explanation": str(data.get("explanation") or "")[:1000], "provider": p.id, "model": model,
+                "tracks": [{k: t.get(k) for k in ("id", "title", "artist", "bpm", "key")} for t in tracks],
+                "ignored_unknown_ids": ignored}
+
+    # --- Karaoké (Demucs + Whisper, sur la machine de l'utilisateur) -------------------------
+    def karaoke_tools():
+        return {"demucs": True, "whisper": True} if karaoke_runner else kara.tools_available()
+
+    @app.get("/karaoke/status")
+    def karaoke_status(_: User = Depends(person)):
+        tools = karaoke_tools()
+        return {"available": all(tools.values()), "tools": tools}
+
+    @app.post("/audio/{audio_id}/karaoke", status_code=202)
+    def karaoke_start(audio_id: int, req: KaraokeRequest | None = None, user: User = Depends(person)):
+        _, location = own_audio(audio_id, user)
+        if location != "library":
+            raise HTTPException(409, "karaoké seulement sur un fichier validé de ta bibliothèque")
+        if not all(karaoke_tools().values()):
+            raise HTTPException(409, "Demucs et Whisper ne sont pas installés (voir docs/INSTALL_MAC_IA.md)")
+        with lock:
+            busy = conn.execute("SELECT id FROM karaoke_job WHERE audio_file_id=? AND status IN ('QUEUED','RUNNING')",
+                                (audio_id,)).fetchone()
+            if busy:
+                return {"job_id": busy[0], "status": "RUNNING"}
+            job_id = conn.execute("INSERT INTO karaoke_job(audio_file_id, owner_id) VALUES (?,?)",
+                                  (audio_id, user.id)).lastrowid
+            conn.commit()
+        args = (conn, lock, settings.store, job_id, karaoke_runner or kara._run, req.language if req else None)
+        if karaoke_sync:
+            kara.process(*args)
+        else:
+            threading.Thread(target=kara.process, args=args, daemon=True).start()
+        return {"job_id": job_id, "status": "QUEUED"}
+
+    def karaoke_row(audio_id: int, user: User):
+        own_audio(audio_id, user)
+        return conn.execute("SELECT id, status, instrumental_path, vocals_path, error FROM karaoke_job"
+                            " WHERE audio_file_id=? ORDER BY id DESC LIMIT 1", (audio_id,)).fetchone()
+
+    @app.get("/audio/{audio_id}/karaoke")
+    def karaoke_get(audio_id: int, user: User = Depends(person)):
+        row = karaoke_row(audio_id, user)
+        if row is None:
+            raise HTTPException(404, "aucun karaoké pour ce titre")
+        lines = conn.execute("SELECT start_s, end_s, text FROM lyric_line WHERE audio_file_id=? ORDER BY start_s",
+                             (audio_id,)).fetchall()
+        return {"job_id": row[0], "status": row[1], "error": row[4],
+                "lyrics": [{"start": a, "end": b, "text": t} for a, b, t in lines]}
+
+    @app.get("/audio/{audio_id}/karaoke/lyrics.lrc", response_class=PlainTextResponse)
+    def karaoke_lrc(audio_id: int, user: User = Depends(person)):
+        karaoke_get(audio_id, user)
+        lines = conn.execute("SELECT start_s, text FROM lyric_line WHERE audio_file_id=? ORDER BY start_s",
+                             (audio_id,)).fetchall()
+        return kara.to_lrc(lines)
+
+    @app.get("/audio/{audio_id}/karaoke/{stem}")
+    def karaoke_stem(audio_id: int, stem: str, user: User = Depends(person)):
+        if stem not in ("instrumental", "vocals"):
+            raise HTTPException(404, "piste inconnue")
+        row = karaoke_row(audio_id, user)
+        if row is None or row[1] != "DONE":
+            raise HTTPException(404, "karaoké pas prêt")
+        path = (settings.store / (row[2] if stem == "instrumental" else row[3])).resolve()
+        if settings.store.resolve() not in path.parents or not path.is_file():
+            raise HTTPException(404, "piste introuvable")
+        return FileResponse(path, media_type="audio/wav")
 
     return app
