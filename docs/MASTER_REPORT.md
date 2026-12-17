@@ -152,3 +152,6 @@ Points à vérifier au premier essai réel : nom exact du paramètre de retour p
 | Karaoké : Demucs (voix/instrumental) + Whisper (paroles horodatées, LRC), privé | TESTED avec Demucs/Whisper simulés ; **jamais exécuté avec les vrais outils** | `rose_core/karaoke.py`, `docs/INSTALL_MAC_IA.md` |
 
 Tests : 73 pytest OK, couverture 92 %. Extras `[ai]` (torch, transformers) et Demucs/Whisper : installés seulement sur le Mac, non audités ici (le guide demande `pip-audit`).
+
+## Love Song Engine
+Module séparé `services/lse` : voir [docs/lse/README.md](lse/README.md).

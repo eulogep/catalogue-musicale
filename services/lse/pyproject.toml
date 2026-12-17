@@ -1,0 +1,27 @@
+[project]
+name = "love-song-engine"
+version = "0.1.0"
+description = "Love Song Engine : statistiques lexicales, rimes, similarité, créateur de chansons et Replay-50 Lab (prototype)"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+# Même versions épinglées que services/core : aucune nouvelle dépendance d'exécution.
+dependencies = [
+  "fastapi==0.168.1",
+  "uvicorn==0.58.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0", "httpx==0.29.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["lse*"]
+
+[tool.setuptools.package-data]
+lse = ["schema.sql", "data/*.jsonl"]
