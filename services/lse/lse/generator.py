@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from . import ANALYSIS_VERSION
 from .blueprint import Blueprint, Brief, plan
 from .lexicon import ALIASES, END_WORDS, TEMPLATES
+from .themes import end_words_for, templates_for
 from .prosody import line_profile
 from .rhyme import CLICHE_PAIRS, analyze, repetition_profile, rhyme_key
 from .similarity import SimilarityIndex
@@ -26,9 +27,9 @@ PROVISIONAL_WEIGHTS = {"prosody": 0.25, "rhyme_adherence": 0.2, "rhyme_diversity
                        "lexical_diversity": 0.15, "originality": 0.25, "cliche_penalty": 0.1}
 
 
-def families(language: str) -> dict[str, list[str]]:
+def families(language: str, words: list[str] | None = None) -> dict[str, list[str]]:
     fam: dict[str, list[str]] = defaultdict(list)
-    for w in END_WORDS.get(language, []):
+    for w in words or END_WORDS.get(language, []):
         k = rhyme_key(w, language)
         if k:
             fam[k].append(w)
@@ -53,11 +54,16 @@ class RulesBackend:
         b = bp.brief
         lang = b.language if b.language in TEMPLATES else "en"
         rng = random.Random(seed)
-        fams = families(lang)
+        fams = families(lang, end_words_for(b.theme_id, lang))
         used_words: set[str] = set()
         cliches = CLICHE_PAIRS.get(lang, set())
         sections: list[tuple[str, list[str]]] = []
         cache: dict[int, list[str]] = {}
+        base_tpl = templates_for(b.theme_id, lang) or TEMPLATES[lang]
+
+        def tpls(kind: str) -> list[str]:
+            k = ALIASES.get(kind, kind)
+            return list(base_tpl.get(k) or TEMPLATES[lang].get(k) or TEMPLATES[lang]["verse"])
 
         def pick_family(n_needed: int, avoid: set[str]) -> str:
             opts = [k for k, ws in fams.items() if len([w for w in ws if w not in used_words]) >= n_needed and k not in avoid]
@@ -82,13 +88,13 @@ class RulesBackend:
             if s.repeat_of is not None and s.repeat_of in cache:
                 ls = list(cache[s.repeat_of])
                 if b.repetition_level < 0.8 and ls:   # reprise variée : seule la dernière ligne change
-                    tpl = TEMPLATES[lang][ALIASES.get(s.kind, s.kind)]
+                    tpl = tpls(s.kind)
                     last_key = rhyme_key(ls[-1].split()[-1], lang)
                     fam = last_key if last_key in fams else pick_family(1, set())
                     ls[-1] = rng.choice(tpl).format(E=pick_word(fam, None))
                 sections.append((s.kind, ls))
                 continue
-            tpl = list(TEMPLATES[lang].get(ALIASES.get(s.kind, s.kind), TEMPLATES[lang]["verse"]))
+            tpl = tpls(s.kind)
             rng.shuffle(tpl)
             scheme = (s.rhyme_scheme or "ABCB")[: s.lyric_lines].ljust(s.lyric_lines, "X")
             need = Counter(scheme)

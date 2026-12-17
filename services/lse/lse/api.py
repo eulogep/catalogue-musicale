@@ -30,6 +30,7 @@ from .generator import generate_candidates
 from .lexical import associations, specificity
 from .pages import CREATOR_HTML, INDEX_HTML, LAB_HTML, PARTICIPANT_HTML
 from .similarity import SimilarityIndex
+from .themes import list_themes
 
 EXPERIMENT_001 = [
     ("A", "Emotional Pop"), ("B", "Late Night R&B"), ("C", "Global Dance Pop"), ("D", "Dream Pop"), ("E", "Euphoric Pop"),
@@ -56,7 +57,9 @@ class BriefIn(BaseModel):
     repetition_level: float = Field(0.5, ge=0, le=1)
     creativity_level: float = Field(0.5, ge=0, le=1)
     hook: str = Field("", max_length=120)
-    story: str = Field("", max_length=600)
+    story: str = Field("", max_length=1200)
+    theme_id: str = Field("", max_length=40)
+    tags: list[str] = Field(default_factory=list, max_length=30)
 
 
 class GenerateIn(BaseModel):
@@ -170,6 +173,10 @@ def create_app(db_path: str | None = None, data_dir: str | None = None) -> FastA
     @app.get("/lab", response_class=HTMLResponse)
     def lab_page():
         return LAB_HTML
+
+    @app.get("/api/themes")
+    def themes(language: str = "fr"):
+        return list_themes(language)
 
     # ---------- Lyric intelligence ----------
     @app.get("/api/corpus/summary", dependencies=[Depends(admin)])

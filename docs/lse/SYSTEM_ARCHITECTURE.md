@@ -13,7 +13,8 @@ services/lse/
   lse/replay.py       Replay-50 : expériences, variantes, participants, écoutes, notes, statistiques
   lse/api.py          FastAPI + pages HTML (accueil, Song Creator, Lab, page participant)
   lse/data/demo_corpus.jsonl   240 chansons SYNTHÉTIQUES (scripts/make_demo_corpus.py)
-  tests/              28 tests
+  lse/themes.py       thèmes prêts à l'emploi (tags, description, réglages, vers et fins de vers propres)
+  tests/              31 tests
 ```
 
 ## Chaîne de génération (prompt §8) et ce qui existe

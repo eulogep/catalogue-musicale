@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
+from .themes import THEMES
+
 # Formats proposés ; l'utilisateur peut fournir sa propre liste de sections.
 STRUCTURES = {
     "pop": ["intro", "verse", "pre_chorus", "chorus", "verse", "pre_chorus", "chorus", "bridge", "chorus", "outro"],
@@ -52,6 +54,8 @@ class Brief:
     creativity_level: float = 0.5   # 0 = choix fréquents, 1 = choix rares (anti-cliché)
     hook: str = ""
     story: str = ""
+    theme_id: str = ""              # thème prêt à l'emploi (lse/themes.py), facultatif
+    tags: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -120,6 +124,12 @@ def plan(b: Brief) -> Blueprint:
                                 n, syl, scheme, repeat))
     for s in sections:
         s.energy = round(min(1.0, s.energy), 2)
+    if b.theme_id and b.theme_id not in THEMES:
+        warnings.append(f"thème inconnu « {b.theme_id} » : vers génériques utilisés")
+    if not b.story and b.theme_id in THEMES:
+        b.story = THEMES[b.theme_id]["description"].get(b.language, THEMES[b.theme_id]["description"]["en"])
+    if not b.tags and b.theme_id in THEMES:
+        b.tags = list(THEMES[b.theme_id]["tags"].get(b.language, THEMES[b.theme_id]["tags"]["en"]))
     narrative = b.story or f"{b.theme} — {b.emotion}, raconté à la première personne"
     return Blueprint(b, sections, style_vector(b), b.hook, narrative, warnings)
 
@@ -129,8 +139,10 @@ def manual_export(bp: Blueprint, lyrics: str) -> str:
     b = bp.brief
     structure = " / ".join(s.kind.upper() for s in bp.sections)
     style = ", ".join(x for x in [b.genre, b.subgenre, f"{b.tempo} BPM", b.key, b.emotion,
-                                   f"énergie {b.energy:.1f}", b.vocal_type] if x)
+                                   f"énergie {b.energy:.1f}", b.vocal_type, *b.tags] if x)
     return "\n".join([
+        "## Description", bp.narrative, "",
+        "## Tags", ", ".join(b.tags) if b.tags else "(aucun)", "",
         "## Lyrics", lyrics.strip(), "",
         "## Style Prompt", style, "",
         "## Negative Prompt", "no imitation of a specific artist or voice, no existing melody or lyric quotation", "",
