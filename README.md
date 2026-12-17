@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/rose-build.yml"><img alt="Build" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/rose-build.yml/badge.svg"></a>
   <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/core.yml"><img alt="Rose Core" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/core.yml/badge.svg"></a>
+  <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/lse.yml"><img alt="Love Song Engine" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/lse.yml/badge.svg"></a>
   <a href="https://github.com/eulogep/catalogue-musicale/actions/workflows/security.yml"><img alt="Sécurité" src="https://github.com/eulogep/catalogue-musicale/actions/workflows/security.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="Licence GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-ff5c8a"></a>
   <img alt="C · GTK 4 · SQLite" src="https://img.shields.io/badge/C-GTK%204%20%C2%B7%20SQLite-2a222e">
@@ -20,6 +21,8 @@
   <a href="#-ce-que-fait-rose">Fonctionnalités</a> ·
   <a href="#-trois-ambiances">Thèmes</a> ·
   <a href="#-sur-ton-iphone">iPhone</a> ·
+  <a href="#-ia-locale-sur-ton-mac">IA locale</a> ·
+  <a href="#-love-song-engine">Love Song Engine</a> ·
   <a href="#-architecture">Architecture</a> ·
   <a href="#-feuille-de-route">Feuille de route</a>
 </p>
@@ -72,6 +75,26 @@
 - **Rose Core** vérifie les droits avant qu'un titre n'entre dans la bibliothèque partagée
 - Comptes séparés, données isolées par utilisateur
 - Fonctions en ligne (MusicBrainz, IA, podcasts) **désactivées par défaut**
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔎 Demander
+- Recherche en langage naturel : « quelque chose de calme en mineur », « 128 bpm énergique »
+- Recherche par le son (« piano feutré ») avec CLAP, en option
+- Assistant playlist local (Ollama), sans envoyer tes écoutes ailleurs
+- Mode karaoké : voix séparée (Demucs) et paroles horodatées (Whisper)
+
+</td>
+<td valign="top">
+
+### 💘 Créer et expérimenter
+- **Love Song Engine** : statistiques de mots, rimes et clichés, contrôle de similarité
+- Song Creator : du brief aux paroles candidates, notées et exportables vers ton générateur musical
+- Replay-50 Lab : compare 5 versions d'une chanson à l'aveugle et mesure les réécoutes
+- Hors ligne, gratuit, aucune API payante obligatoire
 
 </td>
 </tr>
@@ -164,6 +187,43 @@ Tout est expliqué dans [`services/core/README.md`](services/core/README.md).
 
 ---
 
+## 🧠 IA locale sur ton Mac
+
+La recherche en langage naturel, l'assistant playlist et le karaoké sont dans **Rose Core** (`POST /search`, `POST /assistant/playlist`, `/karaoke/…`).
+La recherche par mots-clés marche tout de suite. Les modèles lourds (CLAP, Ollama, Demucs, Whisper) tournent **sur ton Mac**, jamais dans le cloud,
+et sont désactivés tant que tu ne les actives pas (`ROSE_CLAP_ENABLED=1`, `ROSE_OLLAMA_URL`…).
+
+Installation pas à pas : [`docs/INSTALL_MAC_IA.md`](docs/INSTALL_MAC_IA.md).
+
+> [!IMPORTANT]
+> Ces briques sont testées avec des modèles simulés. Elles n'ont pas encore tourné avec les vrais modèles : ton premier essai sur le Mac est le vrai test.
+
+---
+
+## 💘 Love Song Engine
+
+Un atelier pour **comprendre, écrire et tester** des chansons, dans un module séparé : [`services/lse`](services/lse).
+
+| Écran | Ce que tu fais |
+| --- | --- |
+| **Song Creator** (`/creator`) | Tu remplis un brief (langue, thème, émotion, tempo, structure pop, konpa, rap, gospel…). Le moteur propose jusqu'à 10 paroles, les note (syllabes, rimes, diversité, clichés, originalité), tu corriges, puis tu exportes paroles + prompt de style à coller dans ton générateur musical. |
+| **Replay-50 Lab** (`/lab`) | Tu importes 5 versions audio d'une même chanson et tu crées un lien par auditeur. Chacun donne son accord, écoute « Morceau 1 à 5 » sans savoir lequel est lequel, note, puis réécoute s'il en a envie pendant 7 à 14 jours. Le Lab calcule réécoutes, intervalles de confiance et tests statistiques. |
+
+```bash
+cd services/lse
+pip install -e ".[test]" && pytest
+LSE_ADMIN_TOKEN=change-moi uvicorn lse.api:create_app --factory --host 127.0.0.1 --port 8090
+# puis ouvre http://127.0.0.1:8090
+```
+
+> [!WARNING]
+> C'est un prototype. Le moteur gratuit écrit des vers qui riment mais n'ont souvent pas de sens : c'est un banc d'essai.
+> Les scores sont provisoires et **ne prédisent pas un succès**. Aucune parole existante n'est stockée : le corpus de démonstration est synthétique.
+
+Méthode, protocole et limites : [`docs/lse/`](docs/lse/README.md).
+
+---
+
 ## 🏗️ Architecture
 
 ```mermaid
@@ -178,6 +238,11 @@ flowchart LR
     end
     F --> G["📱 iPhone<br/>Amperfy"]
     H["📥 Dépôt de fichiers"] --> D
+    subgraph Mac["🍎 Ton Mac (optionnel)"]
+        I["CLAP · Ollama<br/>Demucs · Whisper"]
+    end
+    D -. "IA locale" .-> I
+    J["💘 Love Song Engine<br/>FastAPI"] --> K[("SQLite<br/>lse.sqlite")]
 ```
 
 <details>
@@ -192,7 +257,8 @@ catalogue-musicale/
 │   ├── services/       Métadonnées et logique métier
 │   └── models/         Modèles de données
 ├── include/            En-têtes C
-├── services/core/      Rose Core (FastAPI) : droits, imports, historique, recommandations
+├── services/core/      Rose Core (FastAPI) : droits, imports, historique, recommandations, recherche, assistant, karaoké
+├── services/lse/       Love Song Engine (FastAPI) : paroles, rimes, similarité, Song Creator, Replay-50 Lab
 ├── deploy/             Docker Compose (Navidrome + Rose Core)
 ├── tests/              Tests C (CTest) et jeux de test
 ├── tools/              Données synthétiques, bancs d'essai
@@ -214,16 +280,20 @@ Les choix techniques sont expliqués dans [`docs/adr/`](docs/adr), et l'état du
 - [x] Navidrome + iPhone (OpenSubsonic)
 - [x] Rose Core : droits, comptes, historique, doublons, recommandations
 - [x] Tempo, tonalité et ordre « DJ »
-- [ ] Recherche en langage naturel (« quelque chose de calme pour travailler »)
-- [ ] Assistant local (Ollama)
-- [ ] Mode karaoké
+- [x] Recherche en langage naturel (« quelque chose de calme pour travailler »), CLAP en option
+- [x] Assistant playlist local (Ollama)
+- [x] Mode karaoké (Demucs + Whisper)
+- [x] Love Song Engine : Song Creator et Replay-50 Lab (prototype)
+- [ ] Premier essai des modèles IA sur le Mac
+- [ ] Première expérience Replay-50 avec de vrais auditeurs
+- [ ] Love Song Engine : moteur de paroles par LLM (optionnel), corpus réel sous licence
 
 ---
 
 ## 🤝 Contribuer
 
 Les contributions sont les bienvenues : un bug, une idée ou une amélioration, ouvre une *issue* ou une *pull request*.
-Avant de proposer du code, lance les tests (`ctest --test-dir build`). Le code C suit le style déjà présent dans `src/`.
+Avant de proposer du code, lance les tests (`ctest --test-dir build`, et `pytest` dans `services/core` ou `services/lse`). Le code C suit le style déjà présent dans `src/`.
 
 ## 👥 Auteurs
 
