@@ -1,0 +1,27 @@
+name: love-song-engine
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["services/lse/**", ".github/workflows/lse.yml"]
+  pull_request:
+    paths: ["services/lse/**", ".github/workflows/lse.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/lse
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[test]" coverage==7.18.0 pip-audit==2.10.1
+      - name: Tests + couverture (seuil 85 %)
+        run: |
+          coverage run --source=lse -m pytest -q
+          coverage report --fail-under=85
+      - name: Vulnérabilités des dépendances
+        run: pip-audit --skip-editable
