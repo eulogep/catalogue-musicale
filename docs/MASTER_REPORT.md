@@ -143,3 +143,12 @@ Tests : 61 pytest OK, couverture 94 %. Nouvelle dépendance : numpy 2.5.5 (BSD-3
 
 Nouvelle dépendance : cryptography 51.0.1 (Apache-2.0/BSD, pip-audit sans alerte). Tests : 67 pytest OK, couverture 93 %.
 Points à vérifier au premier essai réel : nom exact du paramètre de retour portant le `client_id` délivré par OpenAI, et liste des modèles de ton compte. OpenAI présente « Sign in with ChatGPT » comme un aperçu.
+
+## Phase 3 — recherche, assistant, karaoké (2026-12-17) · feu vert : « oui tout »
+| Livrable | Statut | Preuve |
+|---|---|---|
+| Recherche en langage naturel : règles (tempo, mode, tonalité, mots) sur l'analyse audio + CLAP optionnel | Règles TESTED sur vrais fichiers synthétiques ; CLAP TESTED avec un faux modèle, **jamais exécuté avec le vrai** | `rose_core/search.py`, `POST /search` |
+| Assistant playlist (Ollama local par défaut), limité aux titres de la bibliothèque, remis en ordre DJ | TESTED avec Ollama simulé | `POST /assistant/playlist` |
+| Karaoké : Demucs (voix/instrumental) + Whisper (paroles horodatées, LRC), privé | TESTED avec Demucs/Whisper simulés ; **jamais exécuté avec les vrais outils** | `rose_core/karaoke.py`, `docs/INSTALL_MAC_IA.md` |
+
+Tests : 73 pytest OK, couverture 92 %. Extras `[ai]` (torch, transformers) et Demucs/Whisper : installés seulement sur le Mac, non audités ici (le guide demande `pip-audit`).

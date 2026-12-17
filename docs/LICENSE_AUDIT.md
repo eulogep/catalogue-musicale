@@ -26,3 +26,11 @@ Voir `MUSIC_TOOLS_REGISTRY.json` (colonnes `license_code` et `license_weights`).
 
 ## 4. Sources de contenus
 Voir `SOURCE_REGISTRY.md`. Aucune source externe n'est activée.
+
+## Phase 3 — briques IA (2026-12-17)
+| Composant | Licence | Vérifié |
+|---|---|---|
+| CLAP `laion/clap-htsat-unfused` | Apache-2.0 | fiche Hugging Face |
+| Demucs 4.1.0 | MIT | PyPI |
+| openai-whisper 20250625 | MIT | PyPI |
+| Qwen3 via Ollama | Apache-2.0 (Qwen3) ; Ollama MIT | non revérifié aujourd'hui |

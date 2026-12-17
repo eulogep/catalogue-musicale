@@ -163,6 +163,31 @@ MIGRATIONS = {
       expires_at    REAL NOT NULL DEFAULT 0
     );
     """,
+    # v9 : recherche sémantique (plongements CLAP) et karaoké (pistes séparées, paroles horodatées)
+    9: """
+    CREATE TABLE IF NOT EXISTS audio_embedding (
+      audio_file_id INTEGER PRIMARY KEY REFERENCES audio_file(id) ON DELETE CASCADE,
+      model         TEXT NOT NULL,
+      dim           INTEGER NOT NULL,
+      vector        BLOB NOT NULL                    -- float32 normalisé
+    );
+    CREATE TABLE IF NOT EXISTS karaoke_job (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      audio_file_id     INTEGER NOT NULL REFERENCES audio_file(id) ON DELETE CASCADE,
+      owner_id          INTEGER REFERENCES app_user(id) ON DELETE CASCADE,
+      status            TEXT NOT NULL DEFAULT 'QUEUED' CHECK (status IN ('QUEUED','RUNNING','DONE','FAILED')),
+      instrumental_path TEXT, vocals_path TEXT, error TEXT,
+      created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      finished_at       TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_karaoke_audio ON karaoke_job(audio_file_id, id DESC);
+    CREATE TABLE IF NOT EXISTS lyric_line (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      audio_file_id INTEGER NOT NULL REFERENCES audio_file(id) ON DELETE CASCADE,
+      start_s REAL NOT NULL, end_s REAL NOT NULL, text TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_lyric_audio ON lyric_line(audio_file_id, start_s);
+    """,
 }
 
 
