@@ -160,3 +160,11 @@ def test_stat_helpers():
     assert lo < 0.5 < hi
     assert rp.holm({"a": 0.01, "b": 0.04}) == {"a": 0.02, "b": 0.04}
     assert rp.paired_permutation([0.0] * 10) == 1.0
+
+
+def test_themes_endpoint_and_generate_with_theme(client):
+    th = client.get("/api/themes?language=en").json()
+    assert th[0]["label"] == "Impossible love" and "unrequited love" in th[0]["tags"]
+    r = client.post("/api/generate", json={"brief": {"language": "en", "theme_id": "amour_impossible", "tags": ["custom"]}, "n": 1},
+                    headers=ADMIN).json()
+    assert r["blueprint"]["brief"]["tags"] == ["custom"]

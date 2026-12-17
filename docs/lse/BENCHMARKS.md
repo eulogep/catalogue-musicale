@@ -4,7 +4,7 @@ Commande : `cd services/lse && coverage run --source=lse -m pytest -q && coverag
 
 | Mesure | Résultat |
 |---|---|
-| Tests | 28 passés, 0 échec, 2,4 s |
+| Tests | 31 passés, 0 échec, 2,7 s |
 | Couverture de `lse/` | 95 % |
 | Spécificité FR sur le corpus synthétique | les mots des fragments « amour » sortent en tête, aucun mot des fragments témoins dans le top 15 (test `test_specificity_on_demo_corpus_ranks_love_words_first`) |
 | Génération | 5 candidats distincts, reproductibles à graine fixe ; rimes tenues ≥ 0,5 pour tous (test) |

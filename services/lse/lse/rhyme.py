@@ -14,7 +14,7 @@ from .text import tokens
 
 _FR_RULES = [  # (graphie finale, son) — ordre : plus long d'abord
     ("eaux", "o"), ("eau", "o"), ("aux", "o"), ("ault", "o"), ("aut", "o"), ("au", "o"), ("ot", "o"), ("os", "o"),
-    ("oient", "wa"), ("oie", "wa"), ("ois", "wa"), ("oit", "wa"), ("oix", "wa"), ("oi", "wa"),
+    ("oirs", "waʁ"), ("oir", "waʁ"), ("oient", "wa"), ("oie", "wa"), ("ois", "wa"), ("oit", "wa"), ("oix", "wa"), ("oi", "wa"),
     ("aient", "ɛ"), ("ais", "ɛ"), ("ait", "ɛ"), ("ai", "e"), ("ès", "ɛ"), ("et", "ɛ"), ("êt", "ɛ"), ("est", "ɛ"),
     ("ée", "e"), ("ées", "e"), ("és", "e"), ("é", "e"), ("er", "e"), ("ez", "e"),
     ("ains", "ɛ̃"), ("aint", "ɛ̃"), ("ain", "ɛ̃"), ("eint", "ɛ̃"), ("ein", "ɛ̃"), ("ins", "ɛ̃"), ("int", "ɛ̃"), ("in", "ɛ̃"), ("un", "ɛ̃"),

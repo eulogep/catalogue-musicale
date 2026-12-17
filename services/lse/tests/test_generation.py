@@ -64,3 +64,21 @@ def test_manual_export_has_all_sections():
     for h in ["## Lyrics", "## Style Prompt", "## Negative Prompt", "## Structure", "## Tempo", "## Key",
               "## Vocal Direction", "## Arrangement Instructions"]:
         assert h in md
+
+
+def test_theme_amour_impossible_fills_tags_description_and_lines():
+    from lse.themes import THEMES, list_themes
+    t = list_themes("fr")[0]
+    assert t["id"] == "amour_impossible" and "amour impossible" in t["tags"]
+    b = Brief(language="fr", theme_id="amour_impossible", **{k: v for k, v in THEMES["amour_impossible"]["brief"].items()})
+    r = generate_candidates(b, n=3)
+    assert r["blueprint"]["brief"]["tags"] and "jamais être ensemble" in r["blueprint"]["narrative"]
+    fr_lines = {l.split(" {E}")[0].rsplit(" ", 1)[0] for ls in THEMES["amour_impossible"]["templates"]["fr"].values() for l in ls}
+    lyrics = r["candidates"][0]["lyrics"]
+    assert any(prefix in lyrics for prefix in fr_lines)
+    md = manual_export(plan(b), lyrics)
+    assert "## Tags" in md and "amour non partagé" in md and "## Description" in md
+
+
+def test_unknown_theme_warns():
+    assert any("thème inconnu" in w for w in plan(Brief(theme_id="xyz")).warnings)

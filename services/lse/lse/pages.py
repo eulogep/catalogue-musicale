@@ -28,7 +28,9 @@ INDEX_HTML = f"""<!doctype html><html lang="fr"><meta charset="utf-8"><title>Lov
 
 CREATOR_HTML = f"""<!doctype html><html lang="fr"><meta charset="utf-8"><title>Song Creator</title>{_STYLE}{_TOKEN_JS}
 <h1>Song Creator</h1><p><a href="/">← accueil</a></p>
-<form id="f"><fieldset><legend>Brief</legend>
+<form id="f"><fieldset><legend>Thème prêt à l'emploi</legend>
+<label>Thème <select name="theme_id" id="theme"><option value="">(libre)</option></select></label>
+<p class="muted" id="themedesc"></p></fieldset><fieldset><legend>Brief</legend>
 <label>Langue <select name="language"><option>fr</option><option>en</option></select></label>
 <label>Langue secondaire <input name="secondary_language" size="4"></label><br>
 <label>Thème <input name="theme" value="déclaration"></label><label>Émotion <input name="emotion" value="tendresse"></label><br>
@@ -44,15 +46,23 @@ CREATOR_HTML = f"""<!doctype html><html lang="fr"><meta charset="utf-8"><title>S
 <label>Répétition <input name="repetition_level" type="range" min="0" max="1" step="0.1" value="0.5"></label>
 <label>Créativité <input name="creativity_level" type="range" min="0" max="1" step="0.1" value="0.5"></label><br>
 <label>Hook (facultatif) <input name="hook" size="40"></label><br>
-<label>Histoire (facultatif) <textarea name="story" rows="2" cols="60"></textarea></label><br>
+<label>Tags (séparés par des virgules) <input name="tags" size="70"></label><br>
+<label>Description / histoire <textarea name="story" rows="4" cols="70"></textarea></label><br>
 <label>Nombre de candidats <input name="n" type="number" value="5" min="1" max="10"></label>
 <label>Graine <input name="seed" type="number" value="1"></label>
 </fieldset><button type="submit">Générer</button></form>
 <div id="out"></div>
 <script>
 const NUM=['tempo','length_s'],FLT=['energy','danceability','rhyme_density','repetition_level','creativity_level'];
+let THEMES=[];const F=document.getElementById('f'),TS=document.getElementById('theme');
+async function loadThemes(){{THEMES=await (await fetch('/api/themes?language='+F.language.value)).json();const cur=TS.value;
+ TS.querySelectorAll('option[value]:not([value=""])').forEach(o=>o.remove());
+ for(const t of THEMES){{const o=el('option',t.label);o.value=t.id;TS.append(o)}}TS.value=cur;if(cur)applyTheme()}}
+function applyTheme(){{const t=THEMES.find(x=>x.id===TS.value);document.getElementById('themedesc').textContent=t?t.description:'';if(!t)return;
+ for(const[k,v]of Object.entries(t.brief)){{if(F[k])F[k].value=v}}F.tags.value=t.tags.join(', ');F.story.value=t.description}}
+TS.onchange=applyTheme;F.language.onchange=loadThemes;loadThemes();
 document.getElementById('f').onsubmit=async e=>{{e.preventDefault();const fd=new FormData(e.target),b={{}};
- for(const[k,v]of fd.entries()){{if(k==='n'||k==='seed')continue;b[k]=NUM.includes(k)?parseInt(v):FLT.includes(k)?parseFloat(v):v}}
+ for(const[k,v]of fd.entries()){{if(k==='n'||k==='seed')continue;b[k]=k==='tags'?v.split(',').map(x=>x.trim()).filter(x=>x):NUM.includes(k)?parseInt(v):FLT.includes(k)?parseFloat(v):v}}
  if(!b.secondary_language)b.secondary_language=null;const out=document.getElementById('out');out.textContent='…';
  try{{const r=await api('POST','/api/generate',{{brief:b,n:parseInt(fd.get('n')),seed:parseInt(fd.get('seed'))}});out.textContent='';
   out.append(el('p','Lot '+r.batch_id+' — moteur '+r.backend+' — front de Pareto : '+r.pareto_front.join(', '),'muted'));
